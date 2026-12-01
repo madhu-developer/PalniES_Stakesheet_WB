@@ -1,0 +1,1290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stake Sheet Workbench</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFFFFF;--panel:#FFFFFF;--ink:#1B1A45;--mute:#5A5C7C;--line:#D6D8E6;--accent:#1F1B52;--accent-ink:#fff;--tag:#BE1E2D;--ok:#2F7D4F;color-scheme:light}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;font-weight:600;margin:0;letter-spacing:.005em}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;gap:14px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:20px}
+.build{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;padding:3px 12px;border-radius:999px;border:1px solid transparent}
+.build::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.build.online{background:#E3F0FF;color:#0B3A75;border-color:#C5DDFA}
+.build.offline{background:#FFEBCB;color:#6E3500;border-color:#F6D49B}
+.sp{flex:1}
+.saved{font-size:13px;color:var(--mute)}
+.link{background:none;border:0;color:var(--accent);padding:4px 6px;font-size:13px;text-decoration:underline}
+.app{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;max-width:1080px;margin:0 auto;padding:28px 24px 48px}
+.flow{list-style:none;margin:0;padding:0;display:flex}
+.flow li{flex:1 1 0;min-width:0;margin-left:-14px;display:flex}
+.flow li:first-child{margin-left:0}
+.step{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;border:0;text-align:left;padding:8px 26px 8px 30px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%,18px 50%)}
+.flow li:first-child .step{padding-left:16px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%)}
+.flow li:last-child .step{padding-right:16px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,18px 50%)}
+.dot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 14px "IBM Plex Sans Condensed",sans-serif}
+.st-t{font-weight:600;display:block;line-height:1.25}
+.st-s{font-size:12.5px;display:block;line-height:1.3}
+.step.done{background:#DDF1E3;color:#1F5F3A}.step.done .dot{background:#2F7D4F;color:#fff;font-size:15px}
+.step.done:hover{background:#CBE9D4}
+.step.cur{background:var(--accent);color:#fff}.step.cur .dot{background:#fff;color:var(--accent)}
+.step.todo{background:#ECEDF1;color:#8A8CA3}.step.todo .dot{border:2px solid #B9BBCB;color:#8A8CA3}
+.step:disabled{cursor:not-allowed}
+.btn svg{width:16px;height:16px;vertical-align:-3px;margin-right:7px}
+.btn svg.r{margin-right:0;margin-left:7px}
+.acc{display:grid;gap:8px;margin-bottom:12px}
+.acc details{border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.acc summary{cursor:pointer;list-style:none;padding:12px 14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg);margin-right:4px;transition:transform .15s}
+.acc details[open]{border-color:var(--accent)}
+.acc details[open] summary::after{transform:rotate(-135deg)}
+.accb{padding:0 14px 14px;border-top:1px solid var(--line)}
+.accb p{margin:10px 0 4px}
+.accb pre{margin:4px 0;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:8px 10px;overflow:auto;font-size:13px}
+.cb input{display:block;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink);font:inherit;margin-top:4px}
+.cbl{list-style:none;margin:4px 0 0;padding:4px;border:1px solid var(--line);border-radius:5px;max-height:200px;overflow:auto;background:var(--panel);font-weight:400}
+.cbl li{padding:7px 10px;border-radius:4px;cursor:pointer}
+.cbl li:hover,.cbl li.on{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.cbl li.none{color:var(--mute);cursor:default}
+.sq{display:block;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:5px;font:inherit;margin-bottom:14px;background:#fff;color:var(--ink)}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+.tbl{border-top:1px solid var(--line);margin-top:18px}
+.tr{display:grid;grid-template-columns:150px minmax(0,1fr) 72px;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.tr.ro{grid-template-columns:150px minmax(0,1fr)}
+.tr .lb{font-weight:600;color:var(--mute)}
+.tr .vl{text-align:right;overflow-wrap:anywhere;white-space:pre-wrap}
+.blk{display:inline-block;max-width:100%;text-align:left;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap}
+.tr .vl input,.tr .vl textarea{display:block;width:100%;font:inherit;padding:7px 9px;border:1px solid var(--accent);border-radius:5px;background:#fff;color:var(--ink);text-align:left}
+.tr .vl textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.tr .ac{display:flex;gap:6px;justify-content:flex-end;min-height:28px}
+.ib{width:28px;height:28px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;color:#fff;background:var(--accent);cursor:pointer}
+.ib svg{width:14px;height:14px}
+.ib.ok{background:#2F7D4F}.ib.no{background:var(--tag)}
+.pen{opacity:0;transition:opacity .12s}
+.tr:hover .pen,.pen:focus-visible{opacity:1}
+@media (hover:none){.pen{opacity:1}}
+.chg{display:none;color:var(--tag);font-size:12.5px;font-weight:600}.tr.mod .chg{display:inline}
+@media (max-width:600px){.tr{grid-template-columns:100px minmax(0,1fr) 66px}.tr.ro{grid-template-columns:100px minmax(0,1fr)}}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:10px 0 4px}
+.tab{background:none;border:0;padding:9px 16px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-2px}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 14px}.hrow h3{margin:0}
+.item{position:relative}
+.del{position:absolute;top:-8px;right:-8px;width:24px;height:24px;padding:0;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#fff;display:grid;place-items:center;opacity:0;transition:opacity .12s;font-size:12px;font-weight:600;cursor:pointer}
+.del svg{width:12px;height:12px}
+.item:hover .del,.del:focus-visible,.del[data-arm]{opacity:1}
+.del[data-arm]{width:auto;padding:0 10px;border-radius:12px;background:var(--tag);white-space:nowrap}
+.del:hover{background:var(--tag)}
+.dlb{position:absolute;top:-8px;right:22px;width:24px;height:24px;padding:0;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#fff;display:grid;place-items:center;opacity:0;transition:opacity .12s;cursor:pointer}
+.dlb svg{width:12px;height:12px}
+.item:hover .dlb,.dlb:focus-visible{opacity:1}
+.del[data-arm]~.dlb{visibility:hidden}
+@media (hover:none){.del,.dlb{opacity:1}}
+.link.rmv:hover{color:var(--tag)}
+.undo{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-left:3px solid var(--tag);border-radius:5px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+.undo span{min-width:0;overflow-wrap:anywhere}
+.fld select{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);font:inherit}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:26px 28px}
+.card h2{font-size:26px;line-height:32px;margin-bottom:4px}
+.lead{color:var(--mute);margin:0 0 20px;max-width:62ch}
+.note{border-left:3px solid var(--tag);background:color-mix(in srgb,var(--tag) 14%,transparent);padding:8px 12px;font-size:13.5px;margin-bottom:18px}
+.cfgs{display:grid;gap:10px;margin-bottom:14px}
+.cfg{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:5px;cursor:pointer;background:var(--bg)}
+.cfg:has(input:checked){border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.cfg input{margin-top:5px;accent-color:var(--accent)}
+.cfg b{display:block}.cfg span{color:var(--mute);font-size:13.5px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:8px 16px;border-radius:5px;font-weight:500}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.drop{display:block;border:2px dashed var(--line);border-radius:6px;padding:34px 20px;text-align:center;cursor:pointer;background:var(--bg)}
+.drop:hover,.drop.over{border-color:var(--accent)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop strong{display:block;font-size:16px}.drop small{color:var(--mute)}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+th{font-weight:600;color:var(--mute);font-size:13px}
+.tag{font-size:12px;padding:1px 8px;border-radius:3px;border:1px solid var(--line);color:var(--mute)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:120px}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .15s}
+.file{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:5px}
+.file b{flex:1;word-break:break-all}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:6px 0 22px}
+.sum div{border:1px solid var(--line);border-radius:5px;padding:10px 12px;background:var(--bg)}
+.sum small{color:var(--mute);display:block}
+.sum b{word-break:break-all}
+.nav{display:flex;justify-content:space-between;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.total{display:flex;align-items:center;gap:12px;margin:16px 0 4px;font-size:14px}.total .bar{flex:1}
+.card{position:relative}.card h2{padding-right:150px}
+.startover{position:absolute;top:26px;right:28px;height:32px;padding:0 12px;font-size:13px;display:inline-flex;align-items:center;white-space:nowrap}
+.btn.startover.armed{background:var(--tag);border-color:var(--tag)}
+.btn.startover.armed:hover{background:var(--tag)}
+header{flex-wrap:nowrap}header .btn,header .logo,.build{flex:none}header h1{min-width:0}header .savedat{flex:0 1 240px;text-align:right;line-height:1.3}
+@media (max-width:900px){header{flex-wrap:wrap}}header .saved{max-width:46ch;font-size:12.5px;line-height:1.3;text-align:right}
+.nav{align-items:center;gap:16px;flex-wrap:wrap}
+.savedat{font-size:13px;font-weight:500;color:#8A8CA3}
+dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:22px 24px}
+dialog::backdrop{background:rgba(10,18,20,.55)}
+.dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+dialog h3{font-size:18px;margin:20px 0 8px}
+.fld{display:block;margin:10px 0;font-weight:500}
+.fld input,.fld textarea{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);font:inherit}
+.fld textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.stdrow{display:flex;align-items:flex-start;gap:14px}
+.stdrow>span{flex:none;line-height:38px}
+.stdrow .cb{flex:1;min-width:0}
+.stdrow .cb input{margin-top:0}
+.err{color:var(--tag);min-height:1.2em;margin:8px 0}.err.ok{color:var(--ok)}
+dialog .lead{margin-bottom:10px}
+dialog{overflow:auto}#help{width:min(900px,calc(100vw - 24px))}
+.help .dh{position:sticky;top:-22px;background:var(--panel);padding:8px 0;z-index:1}
+.help h3{font-size:21px;color:var(--tc,var(--accent));border-bottom:2px solid var(--tc,var(--line));padding-bottom:4px;margin:4px 0 10px}
+.help h4{font:600 16px "IBM Plex Sans",system-ui,sans-serif;margin:18px 0 4px}
+.help p,.help li{max-width:70ch;line-height:1.6}
+.help ul,.help ol{padding-left:22px;margin:6px 0}
+.help code{background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:0 5px;font-size:13px}
+.help pre{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:10px 12px;overflow:auto;font-size:13px}
+.help pre code{border:0;padding:0;background:none}
+.co{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);padding:8px 12px;margin:10px 0;border-radius:0 4px 4px 0}
+.co.imp{border-color:var(--tag);background:color-mix(in srgb,var(--tag) 12%,transparent)}
+.co.lim{border-color:var(--mute);background:color-mix(in srgb,var(--mute) 14%,transparent)}
+.co p{margin:0}
+.ex{padding-left:12px;border-left:2px solid var(--line)}
+#help[open]{display:flex;flex-direction:column;height:min(680px,calc(100vh - 40px));overflow:hidden}
+.hlayout{display:flex;align-items:stretch;flex:1;min-height:0}
+.total[hidden]{display:none}
+.pside{display:none}
+.pvin{margin:10px 0 4px}
+@media (min-width:1180px){.polewrap{display:grid;grid-template-columns:minmax(0,1fr) 0;gap:0;align-items:start;transition:grid-template-columns .22s ease,gap .22s ease}.polewrap.sb{grid-template-columns:minmax(0,1fr) 440px;gap:20px}.pside{display:none;position:sticky;top:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:12px 14px;max-height:calc(100vh - 24px);overflow:auto}.polewrap.sb .pside{display:block}.pvin{display:none}}
+.pvh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.pvh span{color:var(--mute);font-size:13px}
+.pvempty{color:var(--mute);text-align:center;padding:40px 10px;font-size:14px}
+.pvs{width:100%;height:auto;display:block}
+.zdlg{width:min(900px,calc(100vw - 24px))}.zdlg .pvs{max-height:calc(100vh - 170px)}
+.zoombtn{margin-left:auto;width:26px;height:26px}.zoombtn svg{width:14px;height:14px;margin:0}
+.pvin .pvs{max-height:300px;margin:0 auto}
+.pt-s{font-size:10px;fill:#6B6F80}.pt-l{font-size:11px;font-weight:500}
+.pg .arm{transition:stroke-width .1s}.pg.hl .arm{stroke-width:5}.pg.hl .pt-l{font-weight:700;text-decoration:underline}
+.pvl{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin:6px 0;color:var(--ink)}
+.pvl i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.pvl i.dash{background:none;border:2px dashed var(--ink);border-radius:2px;width:14px;height:0;vertical-align:3px}
+.pvn{font-size:12.5px;color:var(--mute);margin:4px 0}.pvn.bad{color:var(--tag)}
+.ptools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.ptools .sq{flex:1 1 200px;width:auto;margin:0}
+.menu{position:relative;display:inline-block}
+.mlist{position:absolute;right:0;top:calc(100% + 4px);min-width:100%;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 20px rgba(31,27,82,.16);padding:4px;z-index:5;display:none}
+.menu.open .mlist{display:grid}
+.mlist button{text-align:left;background:none;border:0;padding:8px 12px;font:inherit;color:var(--ink);cursor:pointer;border-radius:4px;white-space:nowrap}
+.mlist button:hover:not(:disabled){background:#EEF0F8}
+.mlist button:disabled{color:#9A9CB5;cursor:default}
+.mlist button.arm{background:var(--tag);color:#fff}
+.mbtn svg.r{width:14px;height:14px}
+.pole.pass details{background:color-mix(in srgb,var(--ok) 14%,#fff);border-color:var(--ok)}
+.pole.fail details{background:color-mix(in srgb,var(--tag) 11%,#fff);border-color:var(--tag)}
+.pole .pn{flex:1;min-width:0;overflow-wrap:anywhere}
+.pole .pm{color:var(--mute);font-weight:400;font-size:13px;margin:0 12px;white-space:nowrap}
+.pole.fail .pdone{color:var(--tag)}
+.pole .pdone{color:var(--ok);font-size:13px;display:inline-flex;align-items:center;gap:4px;margin-right:8px}
+.pole .pdone svg{width:14px;height:14px}
+.app>*,.acc>*,.acc details{min-width:0}
+.tw{overflow-x:auto}
+.pt{margin:10px 0 6px;min-width:460px}
+.pt td{padding:6px 10px}
+.pt td.cm{white-space:nowrap}
+.pt input.pv{width:100%;min-width:100px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink)}
+.pt input.pv:focus{border-color:var(--accent);outline:none}
+.un{color:var(--mute);font-style:italic}
+.rvw{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:14px}
+.rvw label{display:flex;align-items:center;gap:7px;font-weight:500;cursor:pointer}
+.rvw input{width:18px;height:18px;accent-color:var(--ok)}
+.rvw input[data-r=fail]{accent-color:var(--tag)}
+.tw{padding:12px 0}
+.pt td:first-child{position:relative}
+.ins{position:absolute;left:8px;top:-11px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;border:2px solid #fff;display:grid;place-items:center;padding:0;cursor:pointer;opacity:0;z-index:2;box-sizing:border-box}
+.ins.bot{top:auto;bottom:-11px}
+.ins svg{width:12px;height:12px}
+.pt tr:hover .ins,.pt tr:focus-within .ins,.ins:focus-visible{opacity:1}
+.pt .rm{opacity:0}.pt tr:hover .rm,.pt tr:focus-within .rm,.pt .rm:focus-visible{opacity:1}
+@media (hover:none){.ins,.pt .rm{opacity:1}}
+.pt-l.vbadl{font-weight:700}
+.pt tr.vbad td{background:color-mix(in srgb,var(--tag) 9%,#fff)}
+.pt tr.vbad td:first-child{box-shadow:inset 3px 0 0 var(--tag)}
+.vn{color:var(--tag);font-size:12px;margin-top:3px;white-space:normal}
+.vn:empty{display:none}
+.vsum{font-size:13px;margin:8px 0 2px;color:var(--mute)}.vsum .bad{color:var(--tag)}.vsum .good{color:var(--ok)}
+.pt-d{font-size:10px;font-weight:600;fill:#4A4D63}
+:root{--aw:min(400px,100vw)}
+.acttab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:31;writing-mode:vertical-rl;text-orientation:upright;padding:14px 9px;border:0;border-radius:8px 0 0 8px;background:var(--accent);color:#fff;font:600 14px/1 inherit;font-family:inherit;letter-spacing:0;cursor:pointer;transition:right .2s ease}
+body.actopen .acttab{right:var(--aw)}
+.acttab:focus-visible{outline:2px solid var(--tag);outline-offset:2px}
+.pt th.ra,.pt td.ra{width:48px;min-width:48px;padding:0 10px 0 6px;text-align:right}
+.pt td.ra .ib{margin-left:auto}
+.ferr{color:var(--tag);font-size:12px;white-space:normal}
+.pt input.bad{border-color:var(--tag)}
+.pt input.cc{width:100%;min-width:90px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink)}
+.ptools select,.actt select{padding:8px 10px;border:1px solid var(--line);border-radius:5px;font:inherit;background:#fff;color:var(--ink)}
+.kfiles{display:grid;gap:8px;margin-top:6px}
+.kf{display:block}.kfi{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.kfi b{overflow-wrap:anywhere}
+.kfd{display:grid;gap:2px;margin-top:6px;font-size:13px;color:var(--mute)}
+.kbody{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}.kbody .kfd{flex:1 1 280px;min-width:0}.kbody .btn{flex:none;margin-left:auto}
+.flip{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:2px 0 8px}
+.flip .on{color:var(--ink);font-weight:600}
+.flipbtn{position:relative;width:42px;height:22px;border-radius:11px;border:0;background:#C9CBDA;padding:0;cursor:pointer;transition:background .15s}
+.flipbtn i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.flipbtn[aria-checked=true]{background:var(--accent)}.flipbtn[aria-checked=true] i{transform:translateX(20px)}
+.flipbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.act{position:fixed;top:0;right:0;bottom:0;width:var(--aw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-10px 0 28px rgba(31,27,82,.14);z-index:30;display:flex;flex-direction:column;transform:translateX(100%);visibility:hidden;transition:transform .2s ease,visibility .2s}
+.act.open{transform:none;visibility:visible}
+.acth{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.acth h2{font-size:18px;margin:0}
+.actt{display:flex;gap:8px;padding:12px 16px 4px}.actt .sq{flex:1;margin:0;width:auto;min-width:0}
+.acts{display:flex;align-items:center;gap:8px;padding:4px 16px 8px;font-size:13px;color:var(--mute)}
+.actl{list-style:none;margin:0;padding:0 16px 16px;overflow:auto;flex:1}
+.actl li{padding:10px 0;border-bottom:1px solid var(--line)}
+.actl .at{font-size:12px;color:var(--mute)}.actl .aa{font-weight:600}.actl .ad{font-size:13.5px;overflow-wrap:anywhere}
+body{transition:padding-right .2s ease}
+@media (min-width:1500px){body.actopen{padding-right:400px}}
+.rh{font:600 15px "IBM Plex Sans",system-ui,sans-serif;margin:22px 0 4px;color:var(--accent)}
+.rt{margin:0 0 6px}
+.rt th.v,.rt td.v{text-align:right;white-space:nowrap}
+.rt td.v{width:150px}
+.rt th.a,.rt td.a{width:68px;padding-left:0}
+.rt .ac{display:flex;gap:6px;justify-content:flex-end;min-height:28px;align-items:center}
+.rt td.v input{width:104px;font:inherit;padding:5px 8px;border:1px solid var(--accent);border-radius:5px;background:#fff;color:var(--ink);text-align:right}
+.rt .rerr{color:var(--tag);font-size:12.5px;white-space:normal;text-align:right}
+.rt tr.mod .chg{display:inline;color:var(--tag);font-size:12.5px;font-weight:600}
+.rt tr:hover .pen,.rt .pen:focus-visible{opacity:1}
+.tr.mod .chg{display:inline}
+@media (max-width:600px){.rt td.v{width:auto}}
+#sdlg{width:min(780px,calc(100vw - 24px))}
+.csh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:20px 0 8px}.csh h3{margin:0}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 120px 28px;gap:8px;align-items:center;margin-bottom:6px}
+.crow input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);font:inherit}
+.ib.rm:hover{background:var(--tag)}
+.row.stk{position:sticky;bottom:-22px;background:var(--panel);padding:12px 0 0;margin-top:14px;border-top:1px solid var(--line);align-items:center}
+.row.stk .err{flex:1 1 100%;margin:0;text-align:right}
+details.oth summary{cursor:pointer;font-weight:600;margin:18px 0 4px}
+@media (max-width:600px){.crow{grid-template-columns:minmax(0,1fr) 90px 28px}}
+.hbody{flex:1;min-width:0;padding-right:18px;border-right:4px solid var(--tc,var(--accent));overflow-y:auto;min-height:0}
+.htabs{flex:none;width:130px;display:flex;flex-direction:column;gap:5px;padding-top:8px;overflow-y:auto;min-height:0}
+.htab{border:0;background:var(--c);color:#fff;text-align:left;padding:10px 10px 10px 12px;border-radius:0 9px 9px 0;font-weight:600;font-size:13px;width:108px;opacity:.85;transition:width .12s,opacity .12s}
+.htab:hover{opacity:1}
+.htab.on{width:130px;opacity:1;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.htab:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+@media (max-width:600px){.hlayout{flex-direction:column-reverse}.htabs{flex-direction:row;flex-wrap:wrap;width:auto;padding:0 0 12px;max-height:40%;flex:none}.htab,.htab.on{width:auto;border-radius:8px}.hbody{border-right:0;border-top:4px solid var(--tc,var(--accent));padding:12px 0 0}}
+
+header{border-bottom:3px solid var(--tag)}
+.logo{height:40px;width:auto;display:block;border-radius:4px;background:#fff}
+header h1{padding-left:14px;border-left:2px solid var(--line)}
+@media (max-width:780px){.logo{height:32px}header h1{font-size:16px;padding-left:10px}}
+@media (max-width:780px){
+ .app{grid-template-columns:1fr;gap:16px;padding:16px}
+ .flow{overflow-x:auto}.flow li{flex:0 0 auto;min-width:170px}
+ .st-s{display:none}.st-t{font-size:13px}
+ .card{padding:18px}
+ .startover{top:18px;right:18px}
+ header{padding:12px 16px}
+}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+</head>
+<body>
+<header>
+  <img class="logo" src="data:image/jpeg;base64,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" alt="Palnies - Design the future">
+  <h1>Stake Sheet Workbench</h1>
+  <span class="build online" id="build">Online build</span>
+  <span class="sp"></span>
+  <span class="savedat" id="savedat"></span>
+  <button class="btn" id="helpBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><circle cx="12" cy="18" r=".6"/></svg>Help</button>
+  <button class="btn" id="settingsBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+</header>
+<button id="actBtn" class="acttab" aria-controls="act" aria-expanded="false">Activity</button>
+<aside id="act" class="act" aria-label="Activity log" aria-hidden="true">
+ <div class="acth"><h2>Activity log</h2><button class="link" id="actclose">Close</button></div>
+ <div class="actt"><input id="actq" type="search" class="sq" placeholder="Search activity" aria-label="Search activity"><select id="actsort" aria-label="Sort activity"></select></div>
+ <div class="acts"><span id="actn"></span></div>
+ <ol id="actlist" class="actl"></ol>
+</aside>
+<dialog id="dlg"></dialog>
+<dialog id="help" class="help"></dialog>
+<dialog id="sdlg"></dialog>
+<dialog id="pdlg"></dialog>
+<dialog id="rdlg"></dialog>
+<dialog id="kdlg"></dialog>
+<dialog id="zdlg" class="zdlg" aria-label="Enlarged pole diagram"></dialog>
+<div class="app">
+  <ol class="flow" id="rail" aria-label="Workflow steps"></ol>
+  <main class="card" id="main"></main>
+</div>
+
+<script>
+const STEPS=[
+ {t:"Configuration",s:"Apply standards"},
+ {t:"Upload KOE",s:"Katapult Output Excel"},
+ {t:"Export CSVs",s:"Inputs for O-Calc"},
+ {t:"Upload O-Calc PDFs",s:"One PDF per pole"},
+ {t:"Final Excel",s:"Review and export"}
+];
+function fmtRules(o){return JSON.stringify(o,null,2).replace(/\{\n\s+"name": ("(?:[^"\\]|\\.)*"),\n\s+"inches": ([\d.]+)\n\s+\}/g,'{ "name": $1, "inches": $2 }')}
+function parseLen(t){t=String(t).replace(/[‘’′]/g,"'").replace(/[“”″]/g,'"').trim();
+ const m=t.match(/^(?:(\d+(?:\.\d+)?)\s*')?\s*(?:(\d+(?:\.\d+)?)\s*(?:inches|in|")?)?$/i);
+ if(!t||!m||(m[1]==null&&m[2]==null))return null;
+ return Math.round(((+m[1]||0)*12+(+m[2]||0))*1000)/1000}
+function fmtLen(n){return n>=60?Math.floor(n/12)+"' "+(+(n%12).toFixed(2))+'"':(+n.toFixed(2))+'"'}
+const NWE_DATA={
+ onPole:[["Low power to Top Communication",40],["Streetlight to Top Communication",20],["Street light drip loop to Top Communication",12],["Comm. Cable to Comm. Cable",12],["Bolt to Bolt",6],["Transformer Bottom to Top Communication",30],["Power ANC to Comm ANC",60],["Comm ANC to Comm ANC",12],["Pole to ANC Min Lead length",72],["Mid Span Power to Comm",30],["Mid Span Comm to Comm",12],["Power Riser to Riser Drip Loop (when raising)",6],["Secondary Cable to Drip Loop (when raising)",6],["Secondary to Riser (when raising)",12],["Street Light Secondary crossing on midspan to top Communication",30],["Lowest Power to 24\" Comm Arm",48],["Lowest Power to 36\" Comm Arm",51],["Power Down guy to Top Communication",40],["Power OHG to Top Communication (on pole)",40],["Power OHG to Top Communication (on Midspan)",30],["Proposed Communication to Proposed Riser",6],["Secondary Cable to Neutral (when raising) on Midspan",12],["Queen Post to top Communication",40],["Bottom of the 3 Spool rack to top communication",40],["Ziply Sidewalk guy lead must be minimum",72]],
+ midspan:[["M DOT crossing",276],["NWE to NWE",198],["NWE to Lumen",198],["Lumen to NWE",198],["Lumen to Lumen (alley)",186],["Lumen to Lumen (backyards)",168],["Highway",222],["Railroad (BNSF Rail Network)",330],["Railroad",282],["Water suitable for sailboats",216],["Water not suitable for sailboats",168]],
+ qr:[["Comm. Cable to Comm. Cable",9],["Power to Comm. Cable",30]]
+};
+const NWE_RULES=()=>fmtRules({clearances:Object.fromEntries(Object.entries(NWE_DATA).map(([k,v])=>[k,v.map(([name,inches])=>({name,inches}))]))});
+const SEED=()=>[
+ {id:"c-standard",name:"Standard pole loading",desc:"Default CSV mapping and PDF extraction rules.",rules:"{}"},
+ {id:"c-joint",name:"Joint-use review",desc:"Adds attachment height checks to the CSV logic.",rules:"{}"},
+ {id:"c-nwe",name:"NW Electric Standards",desc:"Clearance on pole, midspan clearance, and Q & R values.",rules:NWE_RULES()}
+];
+const KEY="koe-workbench-v2";
+const def=()=>({step:1,seen:1,work:null,cfg:null,cfgs:SEED(),seeded:SEED().map(x=>x.id),koe:null,files:[],loadLog:[],activity:[],poles:[],skipped:0,pdfs:[],savedAt:null});
+let S=load();S.seen=Math.max(S.seen||1,S.step||1);
+function addSeeds(s){const sd=new Set(s.seeded||[]);
+ const o=s.cfgs.find(c=>c.id==="c-nwe");
+ if(o&&o.name==="Northwest Energy"&&o.rules===NWE_RULES()&&!s.cfgs.some(c=>c.name.trim().toLowerCase()==="nw electric standards")){const n=SEED().find(x=>x.id==="c-nwe");o.name=n.name;o.desc=n.desc}
+ SEED().forEach(x=>{if(!sd.has(x.id)){if(!s.cfgs.some(c=>c.id===x.id||c.name.trim().toLowerCase()===x.name.toLowerCase()))s.cfgs.push(x);sd.add(x.id)}});s.seeded=[...sd]}
+function load(){let s;try{const o=JSON.parse(localStorage.getItem(KEY)||"{}");s=Object.assign(def(),o);if(!o.seeded)s.seeded=["c-standard","c-joint"]}catch(e){s=def()}addSeeds(s);migratePoles(s);return s}
+function save(){try{S.savedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(S));showSaved()}catch(e){}}
+function savedHtml(){if(!S.savedAt)return"Not saved yet";const d=new Date(S.savedAt);return"Last saved: "+d.toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"})+"<br>"+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit",second:"2-digit",timeZoneName:"short"})}
+function savedText(){return S.savedAt?"Last saved: "+new Date(S.savedAt).toLocaleString(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit",timeZoneName:"short"}):"Not saved yet"}
+function showSaved(){const e=document.getElementById("savedat");if(e)e.innerHTML=savedHtml()}
+const $=s=>document.querySelector(s);
+const fmt=b=>b>1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB";
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const allCfgs=()=>S.cfgs;
+const cfgName=()=>{const w=ensureWork();return w?w.name:"None selected"};
+function ensureWork(){
+ const c=S.cfgs.find(x=>x.id===S.cfg);
+ if(!c){S.cfg=null;S.work=null;return null}
+ const src=JSON.stringify([c.name,c.desc,c.rules]),w=S.work;
+ if(!w||w.base!==c.id)S.work={base:c.id,name:c.name,desc:c.desc,rules:c.rules,src};
+ else if(w.src!==src){if(JSON.stringify([w.name,w.desc,w.rules])===w.src)S.work={base:c.id,name:c.name,desc:c.desc,rules:c.rules,src};else w.src=src}
+ return S.work;
+}
+function combo(root,items,onPick,selId){
+ const inp=root.querySelector("input"),ul=root.querySelector("ul");
+ const show=q=>{const l=items.filter(i=>key(i.name).includes(key(q||"")));ul.innerHTML=l.length?l.map(i=>`<li data-id="${esc(i.id)}" class="${i.id===selId?"on":""}">${esc(i.name)}</li>`).join(""):'<li class="none">No match</li>';ul.hidden=false};
+ inp.onfocus=()=>{inp.select();show("")};
+ inp.oninput=()=>show(inp.value);
+ inp.onblur=()=>setTimeout(()=>{ul.hidden=true;const c=items.find(i=>i.id===selId);inp.value=c?c.name:""},150);
+ ul.onmousedown=e=>{const li=e.target.closest("li[data-id]");if(!li)return;e.preventDefault();selId=li.dataset.id;inp.value=li.textContent;ul.hidden=true;inp.blur();onPick(li.dataset.id)};
+ inp.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();ul.hidden=true;inp.blur()}else if(e.key==="Enter"){const f=ul.querySelector("li[data-id]");if(f){e.preventDefault();f.dispatchEvent(new MouseEvent("mousedown",{bubbles:true}))}}};
+}
+const pdfsDone=()=>S.pdfs.length>0&&S.pdfs.every(p=>p.pct>=100);
+const polesDone=()=>S.poles.length>0&&S.poles.every(p=>p.done);
+const complete=n=>[0,!!S.cfg,polesDone(),!!S.koe,pdfsDone(),false][n];
+const reachable=n=>{for(let i=1;i<n;i++)if(!complete(i))return false;return true};
+
+function renderRail(){
+ $("#rail").innerHTML=STEPS.map((x,i)=>{const n=i+1,cur=n===S.step,ok=reachable(n),dn=!cur&&S.seen>=n&&complete(n),c=cur?"cur":dn?"done":"todo";
+  return `<li><button class="step ${c}" data-n="${n}" title="${cur?"In progress":dn?"Completed":"Not started"}" ${ok?"":"disabled"} ${cur?'aria-current="step"':""}><span class="dot">${dn?"✓":n}</span><span><span class="st-t">${x.t}</span><span class="st-s">${x.s}</span></span></button></li>`}).join("");
+ document.querySelectorAll(".step").forEach(b=>b.onclick=()=>go(+b.dataset.n));
+}
+function go(n){undoP=[];const from=S.step;S.step=n;S.seen=Math.max(S.seen||1,n);if(from!==n)logAct("Moved to Step "+n,STEPS[n-1].t);save();render();window.scrollTo({top:0})}
+function nav(){
+ const n=S.step;
+ return `<div class="nav"><button class="btn" id="back" ${n===1?"disabled":""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>Back</button><span class="sp"></span>${n<5?`<button class="btn pri" id="next" ${complete(n)?"":"disabled"}>Next<svg class="r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>`:""}</div>`;
+}
+function bindNav(){
+ const b=$("#back"),x=$("#next");
+ if(b)b.onclick=()=>go(S.step-1);
+ if(x)x.onclick=()=>S.step===1?step1Next():go(S.step+1);
+}
+function bindDrop(el,input,fn){
+ input.onchange=()=>{fn([...input.files]);input.value=""};
+ ["dragenter","dragover"].forEach(e=>el.addEventListener(e,ev=>{ev.preventDefault();el.classList.add("over")}));
+ ["dragleave","drop"].forEach(e=>el.addEventListener(e,ev=>{ev.preventDefault();el.classList.remove("over")}));
+ el.addEventListener("drop",ev=>fn([...ev.dataTransfer.files]));
+}
+
+/* Step views */
+const vh=(k,v)=>k==="rules"?`<span class="blk">${esc(v||"{}")}</span>`:(esc(v)||"\u2014");
+const LB={name:"Name",desc:"Description",rules:"Rules"};
+const plainObj=o=>o&&typeof o==="object"&&!Array.isArray(o);
+function rulesObj(r){try{const o=JSON.parse(r||"{}");return plainObj(o)?o:null}catch(e){return null}}
+function splitRules(o){
+ const cl=plainObj(o.clearances)?o.clearances:{},ex=Object.assign({},o),cx={};
+ if(!plainObj(o.clearances)){delete ex.clearances;if(o.clearances!==undefined)ex.clearances=o.clearances;return{cl:{},ex}}
+ delete ex.clearances;
+ Object.keys(cl).forEach(k=>{if(!(SECS.some(x=>x[0]===k)&&Array.isArray(cl[k])))cx[k]=cl[k]});
+ if(Object.keys(cx).length)ex.clearances=cx;
+ return{cl,ex};
+}
+function joinRules(cl,ex){
+ const out={};
+ if(ex.clearances!==undefined&&!plainObj(ex.clearances))out.clearances=ex.clearances;
+ else{const c=Object.assign({},ex.clearances||{});SECS.forEach(([k])=>{if(Array.isArray(cl[k]))c[k]=cl[k]});if(Object.keys(c).length)out.clearances=c}
+ Object.keys(ex).forEach(k=>{if(k!=="clearances")out[k]=ex[k]});
+ return out;
+}
+function rulesView(r,base,editable){
+ const o=rulesObj(r);
+ if(!o)return `<div class="tr ro"><div class="lb">${LB.rules}</div><div class="vl"><span class="blk">${esc(r)}</span></div></div>`;
+ const bo=base==null?null:rulesObj(base),{cl,ex}=splitRules(o);
+ let h="";
+ SECS.forEach(([k,t])=>{
+  const rows=Array.isArray(cl[k])?cl[k]:[];if(!rows.length)return;
+  const br=bo&&plainObj(bo.clearances)&&Array.isArray(bo.clearances[k])?bo.clearances[k]:null;
+  h+=`<h4 class="rh">${t}</h4><table class="rt"><thead><tr><th>Standard</th><th class="v">Value</th>${editable?'<th class="a"></th>':""}</tr></thead><tbody>${rows.map((x,i)=>{
+   const inch=x&&typeof x.inches==="number"?x.inches:null,mod=editable&&br&&(!br[i]||br[i].inches!==inch);
+   return `<tr data-s="${k}" data-i="${i}" class="${mod?"mod":""}"><td>${esc(x&&x.name||"")}</td><td class="v"><span class="cell">${inch==null?"—":fmtLen(inch)}</span><span class="chg"> (modified)</span><div class="rerr"></div></td>${editable?`<td class="a"><div class="ac"><button type="button" class="ib pen" title="Edit value" aria-label="Edit value">${PEN}</button></div></td>`:""}</tr>`}).join("")}</tbody></table>`;
+ });
+ if(!h&&!Object.keys(ex).length)h='<p class="saved" style="margin:14px 0 0">No rules yet.</p>';
+ if(Object.keys(ex).length){
+  const mod=editable&&bo&&fmtRules(splitRules(bo).ex)!==fmtRules(ex);
+  h+=editable?`<div class="tbl"><div class="tr ${mod?"mod":""}" data-o="1"><div class="lb">Other rules (JSON)<span class="chg"> (modified)</span></div><div class="vl"><span class="blk">${esc(fmtRules(ex))}</span></div><div class="ac"><button type="button" class="ib pen" title="Edit other rules" aria-label="Edit other rules">${PEN}</button></div></div></div>`
+   :`<div class="tbl"><div class="tr ro"><div class="lb">Other rules (JSON)</div><div class="vl"><span class="blk">${esc(fmtRules(ex))}</span></div></div></div>`;
+ }
+ return h;
+}
+function v1(){
+ const w=ensureWork();
+ const rows=w?`<div class="tbl">${["name","desc"].map(k=>`<div class="tr" data-k="${k}"><div class="lb">${LB[k]}<span class="chg"> (modified)</span></div><div class="vl">${vh(k,w[k])}</div><div class="ac">${k==="name"?"":`<button type="button" class="ib pen" title="Edit ${LB[k]}" aria-label="Edit ${LB[k]}">${PEN}</button>`}</div></div>`).join("")}</div>${rulesView(w.rules,(S.cfgs.find(c=>c.id===S.cfg)||{}).rules,true)}<p class="err" id="s1err"></p>`:"";
+ const cur=S.cfgs.find(c=>c.id===S.cfg);
+ return `<h2>Choose a standard</h2>
+ <div class="fld stdrow" style="margin-top:18px"><span>Standard</span><div class="cb" id="scb"><input autocomplete="off" placeholder="${S.cfgs.length?"Search and select a standard":"No standards yet. Create one in Settings."}" value="${cur?esc(cur.name):""}"><ul class="cbl" hidden></ul></div></div>${rows}${nav()}`;
+}
+function b1(){
+ combo($("#scb"),S.cfgs.map(c=>({id:c.id,name:c.name})),id=>{const was=S.cfg;S.cfg=id;S.work=null;ensureWork();if(id!==was)logAct("Standard selected",cfgName());save();render()},S.cfg);
+ const w=ensureWork(),c=w&&S.cfgs.find(x=>x.id===S.cfg);if(!w)return;
+ const er=$("#s1err");
+ document.querySelectorAll("#main .tr[data-k]").forEach(tr=>{
+  const k=tr.dataset.k;if(k==="name")return;
+  const vl=tr.querySelector(".vl"),ac=tr.querySelector(".ac");
+  const mark=()=>tr.classList.toggle("mod",(w[k]||"")!==(c[k]||""));
+  const show=()=>{er.textContent="";tr.classList.remove("editing");vl.innerHTML=vh(k,w[k]);ac.innerHTML=`<button type="button" class="ib pen" title="Edit ${LB[k]}" aria-label="Edit ${LB[k]}">${PEN}</button>`;ac.firstChild.onclick=edit;mark()};
+  function edit(){
+   const prev=w[k];tr.classList.add("editing");
+   vl.innerHTML=k==="rules"?'<textarea rows="12" spellcheck="false"></textarea>':'<input autocomplete="off">';
+   const el=vl.firstChild;el.value=prev;
+   ac.innerHTML=`<button type="button" class="ib ok" title="Accept change" aria-label="Accept change">${CHK}</button><button type="button" class="ib no" title="Cancel and restore the previous value" aria-label="Cancel change">${XI}</button>`;
+   const accept=()=>{
+    if(k==="rules"){try{JSON.parse(el.value.trim()||"{}")}catch(e){er.textContent="Rules must be valid JSON. "+e.message;return}}
+    w[k]=el.value;save();show();
+   };
+   ac.querySelector(".ok").onclick=accept;ac.querySelector(".no").onclick=show;
+   el.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();show()}else if(e.key==="Enter"&&k!=="rules"){e.preventDefault();accept()}};
+   el.focus();
+  }
+  tr.querySelector(".pen").onclick=edit;mark();
+ });
+ const PENB=`<button type="button" class="ib pen" title="Edit value" aria-label="Edit value">${PEN}</button>`;
+ const OKNO=`<button type="button" class="ib ok" title="Accept change" aria-label="Accept change">${CHK}</button><button type="button" class="ib no" title="Cancel and restore the previous value" aria-label="Cancel change">${XI}</button>`;
+ document.querySelectorAll("#main tr[data-s]").forEach(tr=>{
+  const k=tr.dataset.s,i=+tr.dataset.i,cell=tr.querySelector(".cell"),ac=tr.querySelector(".ac"),em=tr.querySelector(".rerr");
+  const cur=()=>rulesObj(w.rules).clearances[k][i];
+  const baseV=()=>{const bo=rulesObj(c.rules),r=bo&&plainObj(bo.clearances)&&Array.isArray(bo.clearances[k])?bo.clearances[k][i]:null;return r?r.inches:undefined};
+  const txt=()=>{const v=cur().inches;return typeof v==="number"?fmtLen(v):"\u2014"};
+  const mark=()=>tr.classList.toggle("mod",baseV()!==cur().inches);
+  const show=()=>{er.textContent="";em.textContent="";tr.classList.remove("editing");cell.textContent=txt();ac.innerHTML=PENB;ac.firstChild.onclick=edit;mark()};
+  function edit(){
+   tr.classList.add("editing");cell.innerHTML='<input autocomplete="off" aria-label="Value" placeholder="e.g. 40&quot;">';
+   const el=cell.firstChild,v=cur().inches;el.value=typeof v==="number"?fmtLen(v):"";
+   ac.innerHTML=OKNO;
+   const accept=()=>{
+    const L=parseLen(el.value);
+    if(L==null){em.textContent="Enter a length like 40\" or 16' 6\".";return}
+    const o=rulesObj(w.rules);o.clearances[k][i].inches=L;w.rules=fmtRules(o);save();show();
+   };
+   ac.querySelector(".ok").onclick=accept;ac.querySelector(".no").onclick=show;
+   el.oninput=()=>{em.textContent=""};
+   el.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();show()}else if(e.key==="Enter"){e.preventDefault();accept()}};
+   el.focus();el.select();
+  }
+  ac.firstChild.onclick=edit;
+ });
+ const to=document.querySelector("#main .tr[data-o]");
+ if(to){
+  const vl=to.querySelector(".vl"),ac=to.querySelector(".ac");
+  const exStr=()=>fmtRules(splitRules(rulesObj(w.rules)).ex);
+  const baseEx=()=>{const bo=rulesObj(c.rules);return bo?fmtRules(splitRules(bo).ex):""};
+  const mark=()=>to.classList.toggle("mod",exStr()!==baseEx());
+  const show=()=>{er.textContent="";to.classList.remove("editing");vl.innerHTML=`<span class="blk">${esc(exStr())}</span>`;ac.innerHTML=`<button type="button" class="ib pen" title="Edit other rules" aria-label="Edit other rules">${PEN}</button>`;ac.firstChild.onclick=edit;mark()};
+  function edit(){
+   to.classList.add("editing");vl.innerHTML='<textarea rows="8" spellcheck="false"></textarea>';
+   const el=vl.firstChild;el.value=exStr();ac.innerHTML=OKNO;
+   const accept=()=>{
+    let n;try{n=JSON.parse(el.value.trim()||"{}")}catch(e){er.textContent="Other rules must be valid JSON. "+e.message;return}
+    if(!plainObj(n)){er.textContent="Other rules must be a JSON object, like { }.";return}
+    const o=rulesObj(w.rules);w.rules=fmtRules(joinRules(splitRules(o).cl,n));save();show();
+   };
+   ac.querySelector(".ok").onclick=accept;ac.querySelector(".no").onclick=show;
+   el.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();show()}};
+   el.focus();
+  }
+  ac.firstChild.onclick=edit;mark();
+ }
+}
+let pq="",psort="name",pmode="cur",openPole=null,undoP=[],rowUndo={},koeBusy=false,pendSave=false,pt=null,clrT=null;
+const natKey=n=>n.replace(/\d+/g,m=>m.padStart(6,"0")).toLowerCase();
+const cleanTx=v=>String(v==null?"":v).replace(/\s+/g," ").trim();
+const cleanCo=v=>{v=cleanTx(v);return v.length>3&&v===v.toUpperCase()&&/[A-Z]/.test(v)?v.charAt(0)+v.slice(1).toLowerCase():v};
+const cableName=(a,b)=>[cleanCo(a),cleanTx(b)].filter(Boolean).join(" – ");
+const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+const fmtDT=(t,full)=>new Date(t).toLocaleString(undefined,full?{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"}:{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"});
+function prog(p,msg){const w=$("#koeprog");if(!w)return;w.hidden=false;$("#kpt").textContent=msg;$("#kpb").style.width=p+"%";$("#kpp").textContent=Math.round(p)+"%"}
+function parseH(t){return parseLen(String(t||"").replace(/'\s*-\s*/,"' "))}
+function parseFtIn(t){const x=String(t==null?"":t).replace(/[‘’′]/g,"'").replace(/[“”″]/g,'"').trim();if(!x||!/['"]/.test(x))return null;const v=parseH(x);return v==null||v<0?null:v}
+function fmtFt(n){n=Math.round(n*10)/10;const f=Math.floor(n/12),r=+(n-f*12).toFixed(1);return f+"'-"+r+'"'}
+function migratePoles(s){
+ (s.poles||[]).forEach(p=>{if(p.result===undefined)p.result=p.done?"pass":null;p.done=!!p.result;(p.rows||[]).forEach(r=>{if(r.prop){const v=parseFtIn(r.prop);r.prop=v==null?"":fmtFt(v)}})});
+ if(!Array.isArray(s.files))s.files=[];
+ if(!s.files.length&&s.koe&&(s.poles||[]).length)s.files=[{name:s.koe.name,size:s.koe.size,modified:null,loadedAt:null,mode:"overwrite",poles:s.poles.length,skipped:s.skipped||0,ignored:0}];
+ if(!Array.isArray(s.loadLog))s.loadLog=[];
+ if(!Array.isArray(s.activity))s.activity=[];
+}
+async function readKoe(file){
+ if(!window.XLSX)throw new Error("The Excel reader could not be loaded. Check your internet connection and reload the page.");
+ prog(4,"Reading the file…");await yieldUI();
+ const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+ const names=wb.SheetNames,poles=[],log=[];let skipped=0,ignored=0;
+ for(let i=0;i<names.length;i++){
+  const nm=names[i],lbl=nm.trim(),ws=wb.Sheets[nm],ref=ws["!ref"],r0=ref?XLSX.utils.decode_range(ref).s.r:0;
+  const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:false,blankrows:true});
+  const h=aoa.findIndex(r=>cleanTx(r[0]).toLowerCase()==="company"),st=h>=0?h+1:2,rows=[],ign=[];
+  aoa.slice(st).forEach((r,k)=>{
+   if(![0,1,2,3].some(c=>cleanTx(r[c])!==""))return;
+   if(cleanTx(r[1])===""){ign.push(r0+st+k+1);return}
+   rows.push({c:cableName(r[0],r[1]),cur:cleanTx(r[3])||cleanTx(r[2]),prop:""});
+  });
+  ign.forEach(n=>log.push(lbl+" - Row "+n+" ignored: Measured parameter is empty"));ignored+=ign.length;
+  if(!rows.length){skipped++;log.push(lbl+" - Skipped: "+(ign.length?"no cables left after ignoring rows with an empty Measured parameter":"no data or blank sheet"))}
+  else{poles.push({id:nm,name:lbl,rows,result:null,done:false,src:file.name});log.push(lbl+" - Loaded successfully, pole created with "+rows.length+" cable"+(rows.length===1?"":"s"))}
+  if(i%15===0){prog(10+88*i/names.length,"Reading sheet "+(i+1)+" of "+names.length+"…");await yieldUI()}
+ }
+ if(!poles.length)throw new Error("No sheet in this file has any usable data. Check that it is a KOE.");
+ poles.sort((x,y)=>natKey(x.name)<natKey(y.name)?-1:natKey(x.name)>natKey(y.name)?1:0);
+ prog(100,"Done");
+ return{poles,skipped,ignored,log,sheets:names.length};
+}
+function applyKoe(f,r,mode){
+ const t=Date.now(),lines=r.log.slice();let poles=r.poles;
+ if(mode==="append"){
+  const used=new Set(S.poles.map(q=>q.id)),nms=new Set(S.poles.map(q=>q.name.toLowerCase()));
+  poles=poles.map(q=>{
+   if(!used.has(q.id)&&!nms.has(q.name.toLowerCase())){used.add(q.id);nms.add(q.name.toLowerCase());return q}
+   let n=2,nm;do{nm=q.name+" ("+n+")";n++}while(used.has(nm)||nms.has(nm.toLowerCase()));
+   lines.push(q.name+' - Renamed to "'+nm+'": a pole with this name is already loaded');used.add(nm);nms.add(nm.toLowerCase());return Object.assign(q,{id:nm,name:nm});
+  });
+  S.poles=S.poles.concat(poles);S.skipped=(S.skipped||0)+r.skipped;
+ }else{S.poles=poles;S.skipped=r.skipped;S.files=[];S.loadLog=[];undoP=[];openPole=null;pq="";rowUndo={}}
+ const vc=validateAll();let nf=0;
+ if(vc){const vl=[];poles.forEach(q=>{if(q.viol&&q.viol.length){nf++;q.viol.forEach(v=>vl.push(q.name+" - Clearance FAILED: "+v.text))}});lines.push("","Clearance checks against "+vc.name+": "+nf+" of "+poles.length+" poles failed");vl.forEach(x=>lines.push(x))}
+ else lines.push("","Clearance checks: not run. The selected Standard has no clearance rules.");
+ S.files.push({name:f.name,size:f.size,modified:f.lastModified||null,loadedAt:t,mode,poles:poles.length,skipped:r.skipped,ignored:r.ignored});
+ S.koe={name:f.name,size:f.size};
+ const head=["File: "+f.name,"Loaded: "+fmtDT(t,true),"Mode: "+(mode==="append"?"Append":"Overwrite"),"Size: "+fmt(f.size),"Path: not available (the browser shares only the file name)",""];
+ const foot=["","Summary: "+r.sheets+" sheets read, "+poles.length+" poles created, "+r.skipped+" sheets skipped, "+r.ignored+" rows ignored",""];
+ S.loadLog=S.loadLog.concat(head,lines,foot);
+ logAct(mode==="append"?"KOE appended":"KOE loaded",f.name+": "+poles.length+" poles created, "+r.skipped+" sheets skipped, "+r.ignored+" rows ignored ("+(mode==="append"?"append":"overwrite")+")"+(vc?", "+nf+" poles failed clearance checks":""));
+ save();
+}
+function loadKoe(f){
+ const er=$("#koeerr");er.textContent="";
+ if(!/\.(xlsx|xlsm|xls)$/i.test(f.name)){er.textContent="Please choose an Excel file (.xlsx, .xlsm or .xls).";return}
+ if(koeBusy)return;
+ const run=async mode=>{
+  koeBusy=true;prog(2,"Starting…");
+  try{const r=await readKoe(f);applyKoe(f,r,mode);koeBusy=false;render()}
+  catch(e){koeBusy=false;const w=$("#koeprog");if(w)w.hidden=true;const x=$("#koeerr");if(x)x.textContent=e&&e.message?e.message:"That file could not be read as an Excel workbook."}
+ };
+ if(S.poles.length){
+  const k=$("#kdlg");
+  k.innerHTML=`<div class="dh"><h2>A file is already loaded</h2></div><div class="note">What should happen to the ${S.poles.length} poles already loaded when <b>${esc(f.name)}</b> is added?</div>
+  <label><input type="radio" name="kmode" value="append" checked> <b>Append</b>: add the new poles to the current ones. A pole with a name that is already loaded is renamed, like “SCID 1-2 (2)”.</label><br>
+  <label><input type="radio" name="kmode" value="overwrite"> <b>Overwrite</b>: replace all current poles. Review results and proposed measurements are lost.</label>
+  <div class="row"><button class="btn" id="kc">Cancel</button><button class="btn" id="kok">Load file</button></div>`;
+  $("#kc").onclick=()=>k.close();$("#kok").onclick=()=>{const m=k.querySelector('input[name=kmode]:checked').value;k.close();run(m)};k.showModal();
+ }else run("overwrite");
+}
+const findPole=id=>S.poles.find(p=>p.id===id);
+const SORTS=[["name","Pole name (A–Z)"],["nameDesc","Pole name (Z–A)"],["unrev","Unreviewed first"],["fail","Failed first"],["pass","Passed first"],["cabMost","Most cables"],["cabLeast","Fewest cables"]];
+const poleItems=()=>{
+ const q=key(pq),nk=p=>natKey(p.name),byName=(x,y)=>nk(x)<nk(y)?-1:nk(x)>nk(y)?1:0;
+ const rank=o=>p=>o[p.result||"none"];
+ const rk={unrev:rank({none:0,fail:1,pass:2}),fail:rank({fail:0,none:1,pass:2}),pass:rank({pass:0,none:1,fail:2})};
+ const cmp={name:byName,nameDesc:(x,y)=>byName(y,x),unrev:(x,y)=>rk.unrev(x)-rk.unrev(y)||byName(x,y),fail:(x,y)=>rk.fail(x)-rk.fail(y)||byName(x,y),pass:(x,y)=>rk.pass(x)-rk.pass(y)||byName(x,y),cabMost:(x,y)=>y.rows.length-x.rows.length||byName(x,y),cabLeast:(x,y)=>x.rows.length-y.rows.length||byName(x,y)}[psort]||byName;
+ return S.poles.filter(p=>!q||key(p.name).includes(q)).sort(cmp);
+};
+const CARET=()=>IC+'<path d="M6 9l6 6 6-6"/></svg>'.replace('<svg','<svg class="r"');
+function v2(){
+ const loaded=!!S.koe;
+ return `<h2>Upload the Katapult Output Excel File</h2>
+ <p class="lead">Select the Katapult Output Excel file.</p>
+ <input type="file" id="koefile" accept=".xlsx,.xlsm,.xls">
+ <div class="total" id="koeprog" hidden><span id="kpt"></span><div class="bar"><i id="kpb" style="width:0%"></i></div><b id="kpp">0%</b></div>
+ <p class="err" id="koeerr"></p>
+ ${loaded?`<div class="kfiles">${S.files.map((f,i)=>`<div class="file kf"><div class="kfi"><b>${esc(f.name)}</b><span class="tag ok">Loaded</span><span>${fmt(f.size)}</span></div><div class="kbody"><div class="kfd"><span><b>File path:</b> not available. The browser shares only the file name, not the folder.</span>${f.modified?`<span><b>Last modified:</b> ${esc(fmtDT(f.modified,true))}</span>`:""}${f.loadedAt?`<span><b>Loaded:</b> ${esc(fmtDT(f.loadedAt,true))} (${f.mode==="append"?"appended":"overwrite"})</span>`:""}<span><b>Result:</b> ${f.poles} pole${f.poles===1?"":"s"} created${f.skipped?", "+f.skipped+" sheet"+(f.skipped===1?"":"s")+" skipped":""}${f.ignored?", "+f.ignored+" row"+(f.ignored===1?"":"s")+" ignored":""}</span></div>${i===0?`<button class="btn" id="exlog">${DL}Export load log</button>`:""}</div></div>`).join("")}</div>
+  <div class="total"><span id="ptxt"></span><div class="bar"><i id="pbar" style="width:0%"></i></div><b id="ppct"></b></div>
+ <div class="ptools"><input id="pq" class="sq" type="search" placeholder="Search poles" value="${esc(pq)}" aria-label="Search poles"><select id="psort" aria-label="Sort poles">${SORTS.map(([k,t])=>`<option value="${k}" ${k===psort?"selected":""}>Sort: ${t}</option>`).join("")}</select><div class="menu" id="mpass"><button class="btn mbtn" aria-haspopup="menu" aria-expanded="false"><span class="ml">Mark all</span>${CARET()}</button><div class="mlist" role="menu"><button role="menuitem" data-m="pass"></button><button role="menuitem" data-m="fail"></button></div></div><div class="menu" id="mclr"><button class="btn mbtn" aria-haspopup="menu" aria-expanded="false"><span class="ml">Clear reviews</span>${CARET()}</button><div class="mlist" role="menu"><button role="menuitem" data-c="pass"></button><button role="menuitem" data-c="fail"></button><button role="menuitem" data-c="all"></button></div></div></div>
+ <div class="polewrap"><div id="plist"></div><aside class="pside" id="pview" aria-live="polite"></aside></div>`:""}${nav()}`;
+}
+function updHead(){
+ if(!$("#ptxt"))return;
+ const n=S.poles.length,ps=S.poles.filter(p=>p.result==="pass").length,fl=S.poles.filter(p=>p.result==="fail").length,d=ps+fl,pct=n?Math.round(d/n*100):0,v=poleItems().length,f=!!pq.trim();
+ $("#ptxt").textContent=d+" of "+n+" poles reviewed · "+ps+" passed · "+fl+" failed";$("#pbar").style.width=pct+"%";$("#ppct").textContent=pct+"%";
+ const vis=poleItems(),un=vis.filter(q=>!q.result).length,np=vis.filter(q=>q.result==="pass").length,nf=vis.filter(q=>q.result==="fail").length;
+ const set=(sel,t,dis)=>{const e=$(sel);if(!e)return;if(!e.dataset.arm)e.textContent=t;e.disabled=!!dis};
+ set('[data-m="pass"]',f?"Mark "+un+" shown passed":"Mark all passed",!un);set('[data-m="fail"]',f?"Mark "+un+" shown failed":"Mark all failed",!un);
+ set('[data-c="pass"]',"Clear "+(f?np+" shown ":"")+"passed",!np);set('[data-c="fail"]',"Clear "+(f?nf+" shown ":"")+"failed",!nf);set('[data-c="all"]',f?"Clear "+(np+nf)+" shown reviews":"Clear all reviews",!(np+nf));
+ $("#mpass .ml").textContent=f?"Mark shown":"Mark all";$("#mclr .ml").textContent=f?"Clear shown":"Clear reviews";
+ renderRail();syncNext();
+}
+const PCOL={supply:"#1F1B52",comm:"#0B7285",light:"#C2570A",xfmr:"#7A3FB0",guy:"#6B6F80",riser:"#2F7D4F",top:"#BE1E2D",other:"#8A8DA3"};
+const PNAME={supply:"Power",comm:"Communication",light:"Street light",xfmr:"Transformer",guy:"Guy / brace",riser:"Riser",top:"Pole top",other:"Other"};
+function poleCat(c){
+ const t=String(c||"").toLowerCase();
+ if(t.includes("pole top"))return"top";
+ if(/guy|brace|guying/.test(t))return"guy";
+ if(t.includes("transformer")||t.includes("capacitor"))return"xfmr";
+ if(t.includes("street"))return"light";
+ if(t.includes("riser"))return"riser";
+ if(t.startsWith("north west energy")||/primary|neutral|secondary|power/.test(t))return"supply";
+ if(/spectrum|lumen|tds|com\b|catv|fiber|strand|telco/.test(t))return"comm";
+ return"other";
+}
+function flipHtml(big){
+ return `<div class="flip"><span class="${pmode==="cur"?"on":""}">Current</span><button type="button" class="flipbtn" role="switch" aria-checked="${pmode==="prop"}" aria-label="Show proposed measurements instead of current"><i></i></button><span class="${pmode==="prop"?"on":""}">Proposed</span>${big?"":`<button type="button" class="ib zoombtn" title="Enlarge diagram" aria-label="Enlarge diagram">${IC}<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg></button>`}</div>${pmode==="prop"?'<p class="pvn" style="margin:0 0 6px">Blank proposed values use the current value.</p>':""}`;
+}
+function poleView(p,big){
+ const it=[];let skipped=0;
+ p.rows.forEach((r,j)=>{
+  const cur=parseFtIn(r.cur),pr=r.prop?parseFtIn(r.prop):null,useP=pmode==="prop"&&pr!=null,v=useP?pr:cur;
+  if(v==null){skipped++;return}
+  it.push({j,r,v,chg:useP&&pr!==cur,cat:poleCat(r.c)});
+ });
+ if(!it.length)return flipHtml(big)+'<p class="saved" style="text-align:left">This pole has no heights to draw.</p>';
+ const topRow=it.find(i=>i.cat==="top"),maxH=Math.max(...it.map(i=>i.v)),poleTop=topRow?topRow.v:maxH;
+ const ppf=Math.min(13,540/(maxH/12+3)),W=470,G=22,H=Math.round((maxH/12+3)*ppf)+G+12;
+ const y=h=>H-G-h/12*ppf,PX=108,LX=196;let gk=0;
+ let g=`<line x1="14" x2="${W-6}" y1="${y(0)}" y2="${y(0)}" stroke="#8A8DA3" stroke-width="2"/><text x="${W-8}" y="${y(0)+14}" text-anchor="end" class="pt-s">Ground</text>`;
+ for(let f=0;f<=Math.ceil(maxH/12/5)*5;f+=5)g+=`<line x1="34" x2="${f?40:34}" y1="${y(f*12)}" y2="${y(f*12)}" stroke="#B9BBCB"/>`+(f?`<text x="31" y="${y(f*12)+3.5}" text-anchor="end" class="pt-s">${f}'</text>`:"");
+ g+=`<line x1="34" x2="34" y1="${y(0)}" y2="${y(Math.ceil(maxH/12/5)*60)}" stroke="#B9BBCB"/>`;
+ {const hs=[...new Set(it.filter(i=>i.cat!=="guy").map(i=>Math.round(i.v*10)/10))].sort((a,b)=>b-a),DX=PX-22,ds=hs.map((a,k)=>({a,b:k<hs.length-1?hs[k+1]:0})).filter(d=>d.a>d.b);
+  ds.forEach(d=>{g+=`<line x1="${DX}" x2="${DX}" y1="${y(d.a)}" y2="${y(d.b)}" stroke="#6B6F80"/><line x1="${DX-3}" x2="${DX+3}" y1="${y(d.a)}" y2="${y(d.a)}" stroke="#6B6F80"/><line x1="${DX-3}" x2="${DX+3}" y1="${y(d.b)}" y2="${y(d.b)}" stroke="#6B6F80"/>`;d.ly=(y(d.a)+y(d.b))/2});
+  let pv=-1e9;ds.forEach(d=>{d.ly=Math.max(d.ly,pv+11);pv=d.ly});
+  ds.forEach(d=>{g+=`<text x="${DX-5}" y="${d.ly+3.5}" text-anchor="end" class="pt-d">${fmtFt(d.a-d.b)}</text>`})}
+ g+=`<rect x="${PX-6}" y="${y(poleTop)}" width="12" height="${y(0)-y(poleTop)}" rx="2" fill="#CDB98F" stroke="#8C7648"/><path d="M${PX-8} ${y(poleTop)} L${PX} ${y(poleTop)-9} L${PX+8} ${y(poleTop)} Z" fill="${PCOL.top}"/>`;
+ const xf=it.filter(i=>i.cat==="xfmr");
+ if(xf.length>1){const a=Math.max(...xf.map(i=>i.v)),b=Math.min(...xf.map(i=>i.v));g+=`<rect x="${PX+6}" y="${y(a)}" width="26" height="${Math.max(6,y(b)-y(a))}" rx="3" fill="${PCOL.xfmr}" fill-opacity=".16" stroke="${PCOL.xfmr}" stroke-dasharray="3 2"/>`}
+ const lab=[];
+ it.forEach(i=>{
+  const col=PCOL[i.cat],py=y(i.v),dash=i.chg?"5 3":"",gx=PX+44+(gk++%6)*14;
+  const len=i.cat==="supply"?58:i.cat==="comm"?46:34;
+  const sh=i.cat==="guy"?`<line class="arm" x1="${PX}" y1="${py}" x2="${gx}" y2="${y(0)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="${dash||"6 3"}" opacity=".7"/>`
+   :i.cat==="top"?"":`<line class="arm" x1="${PX+6}" y1="${py}" x2="${PX+len}" y2="${py}" stroke="${col}" stroke-width="3" stroke-linecap="round" ${dash?`stroke-dasharray="${dash}"`:""}/>`;
+  lab.push({i,y:py,end:i.cat==="guy"?PX+20:i.cat==="top"?PX+10:PX+len+4,sh,col});
+ });
+ lab.sort((a,b)=>a.y-b.y);
+ let prev=-1e9;lab.forEach(l=>{l.ly=Math.max(l.y,prev+13);prev=l.ly});
+ let lim=H-G-2;for(let k=lab.length-1;k>=0;k--){if(lab[k].ly>lim)lab[k].ly=lim;lim=lab[k].ly-13}
+ const vset=new Set((p.viol||[]).flatMap(v=>v.rows));
+ lab.forEach(l=>{
+  const i=l.i,t=fmtFt(i.v)+" - "+(i.r.c||"(unlabeled)"),bad=vset.has(i.j);
+  g+=`<g class="pg" data-j="${i.j}">${l.sh}<polyline points="${l.end},${l.y} ${LX-8},${l.ly}" fill="none" stroke="${l.col}" stroke-opacity=".5"/><text x="${LX-4}" y="${l.ly+3.5}" class="pt-l${bad?" vbadl":""}" fill="${bad?"#C62828":l.col}">${esc(t)}</text></g>`;
+ });
+ const cats=[...new Set(it.map(i=>i.cat))].filter(c=>c!=="top");
+ const leg=cats.map(c=>`<span><i style="background:${PCOL[c]}"></i>${PNAME[c]}</span>`).join("")+(it.some(i=>i.chg)?'<span><i class="dash"></i>Proposed change</span>':"")+(vset.size?'<span><i style="background:#C62828"></i>Clearance failure</span>':"");
+ const notes=skipped?`<p class="pvn">${skipped} row${skipped===1?"":"s"} without a height ${skipped===1?"is":"are"} not drawn.</p>`:"";
+ return`${flipHtml(big)}<svg class="pvs" viewBox="0 0 ${W} ${H}" role="img" aria-label="Drawing of pole ${esc(p.name)}, ${pmode==="prop"?"proposed":"current"} measurements">${g}</svg><div class="pvl">${leg}</div>${notes}<p class="pvn">Schematic. Heights are to scale. Dimensions on the left are the gaps between attachments, and the lowest one to the ground. Cable direction and arm length are not shown.</p>`;
+}
+function showPole(id){
+ const v=$("#pview");if(!v)return;
+ const p=id?findPole(id):null,w=v.parentNode;
+ w.classList.toggle("sb",!!p);
+ v.innerHTML=p?`<div class="pvh"><b>${esc(p.name)}</b><span>${p.rows.length} cable${p.rows.length===1?"":"s"}${p.result==="pass"?" · Passed":p.result==="fail"?" · Failed":""}</span></div>${poleView(p)}`:"";
+}
+function refreshView(id,j){
+ const p=findPole(id);if(!p)return;
+ showPole(id);
+ const b=document.querySelector('.pole[data-id="'+CSS.escape(id)+'"] .pvin');if(b)b.innerHTML=poleView(p);
+ if(j!=null)hlRow(j,true);
+}
+function hlRow(j,on){document.querySelectorAll('#pview .pg[data-j="'+j+'"],.pvin .pg[data-j="'+j+'"]').forEach(e=>e.classList.toggle("hl",on))}
+function zoomRender(){const p=findPole(openPole),z=$("#zdlg");if(!p)return;z.innerHTML=`<div class="dh"><h2>${esc(p.name)}</h2><button class="link" id="zx">Close</button></div>${poleView(p,true)}`;$("#zx").onclick=()=>z.close()}
+document.addEventListener("click",e=>{
+ const t=e.target.closest&&e.target.closest(".flipbtn,.zoombtn");if(!t)return;
+ if(t.classList.contains("zoombtn")){if(!openPole)return;zoomRender();$("#zdlg").showModal();return}
+ pmode=pmode==="cur"?"prop":"cur";if(openPole){refreshView(openPole);if($("#zdlg").open)zoomRender()}
+});
+function poleBody(p){
+ const rows=p.rows.map((r,j)=>`<tr data-j="${j}" class="${vRowNote(p,j)?"vbad":""}"><td><button type="button" class="ins" data-ins="${j}" title="Insert row here" aria-label="Insert row above">${PLUS}</button>${j===p.rows.length-1?`<button type="button" class="ins bot" data-ins="${j+1}" title="Insert row here" aria-label="Insert row below">${PLUS}</button>`:""}${r.added?`<input class="cc" data-f="c" value="${esc(r.c)}" placeholder="Cable name" aria-label="Cable name">`:r.c?esc(r.c):'<span class="un">(unlabeled)</span>'}<div class="vn">${vRowNote(p,j)}</div></td><td class="cm">${r.added?`<input class="cc" data-f="cur" value="${esc(r.cur)}" placeholder="e.g. 20'-6&quot;" aria-label="Current measurement"><div class="ferr"></div>`:esc(r.cur)||"—"}</td><td><input class="pv" value="${esc(r.prop)}" placeholder="e.g. 35'-0&quot;" aria-label="Proposed measurement for ${esc(r.c||"this row")}"><div class="ferr"></div></td><td class="ra"><button type="button" class="ib rm" data-xj title="Remove row" aria-label="Remove row">${XI}</button></td></tr>`).join("");
+ const ru=(rowUndo[p.id]||[]).slice(-1)[0];
+ return `<div class="pvin">${poleView(p)}</div>${vsumHtml(p)}${ru?`<div class="undo" role="status"><span>Row removed.</span><button class="btn" data-ru>Undo</button></div>`:""}
+ <div class="tw"><table class="pt"><thead><tr><th>Cable</th><th>Current Measurement</th><th>Proposed Measurement</th><th class="ra"></th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="un" style="padding:12px 10px 12px 40px"><button type="button" class="ins" style="opacity:1;top:10px" data-ins="0" title="Add row" aria-label="Add row">${PLUS}</button>No rows. Click the plus to add one.</td></tr>'}</tbody></table></div>
+  <div class="rvw"><b>Review result:</b><label><input type="checkbox" class="rv" data-r="pass" ${p.result==="pass"?"checked":""}> Passed</label><label><input type="checkbox" class="rv" data-r="fail" ${p.result==="fail"?"checked":""}> Failed</label></div>`;
+}
+function flushSave(){if(pt){clearTimeout(pt);pt=null}if(pendSave){pendSave=false;save()}}
+/* ---- clearance validation (see clearance-validation-logic.txt) ---- */
+function vCat(c){
+ const t=String(c||"").toLowerCase(),i=t.indexOf(" – "),co=i<0?"":t.slice(0,i),ty=i<0?t:t.slice(i+3),nwe=co.startsWith("north west");
+ if(ty.includes("pole top"))return"top";
+ if(/guy|brace|guying/.test(ty))return nwe?"pguy":"cguy";
+ if(ty.includes("transformer"))return ty.includes("bottom_of_equipment")?"xbot":ty.includes("bottom_bolt")?"xbolt":"xtop";
+ if(ty.includes("capacitor"))return"cap";
+ if(ty.includes("street"))return ty.includes("drip")?"sldrip":"sl";
+ if(ty.includes("riser"))return nwe?"priser":"criser";
+ if(ty.includes("drip"))return"pdrip";
+ if(nwe)return"power";
+ return co?"comm":"other";
+}
+const vlow=a=>a.reduce((x,y)=>y.h<x.h?y:x),vhigh=a=>a.reduce((x,y)=>y.h>x.h?y:x);
+const vTop=(lo,req,g)=>{const A=g[lo]||[],B=g.comm||[];if(!A.length||!B.length)return{s:"na"};const a=vlow(A),b=vhigh(B),got=a.h-b.h;return got>=req?{s:"pass"}:{s:"fail",v:[{got,rows:[a.j,b.j]}]}};
+const VCHK={
+ "low power to top communication":(g,r)=>vTop("power",r,g),
+ "streetlight to top communication":(g,r)=>vTop("sl",r,g),
+ "street light drip loop to top communication":(g,r)=>vTop("sldrip",r,g),
+ "transformer bottom to top communication":(g,r)=>vTop("xbot",r,g),
+ "power down guy to top communication":(g,r)=>vTop("pguy",r,g),
+ "comm cable to comm cable":(g,r)=>{
+  const c=g.comm||[];if(c.length<2)return{s:"na"};const v=[];
+  for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++){const hi=c[i].h>=c[j].h?c[i]:c[j],lo=hi===c[i]?c[j]:c[i],got=hi.h-lo.h;if(got<r)v.push({got,rows:[hi.j,lo.j]})}
+  return v.length?{s:"fail",v}:{s:"pass"};
+ }
+};
+function vctx(){
+ const w=ensureWork();if(!w)return null;let o;try{o=JSON.parse(w.rules)}catch(e){return null}
+ const c=o&&o.clearances;if(!c||!Array.isArray(c.onPole)||!c.onPole.length)return null;
+ const norm=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ return{name:w.name,rules:c.onPole.map(r=>[norm(r.name),r.name,Number(r.inches)]).filter(r=>isFinite(r[2])),extra:(c.midspan||[]).length+(c.qr||[]).length};
+}
+const vIn=n=>{n=Math.round(n*10)/10;return n+'"'};
+function validatePole(p,ctx){
+ if(ctx===undefined)ctx=vctx();
+ p.viol=[];p.vstat=null;
+ if(ctx){
+  const g={};
+  p.rows.forEach((r,j)=>{const h=r.prop&&parseFtIn(r.prop)!=null?parseFtIn(r.prop):parseFtIn(r.cur);if(h==null)return;const k=vCat(r.c);(g[k]=g[k]||[]).push({j,h})});
+  const st={pass:0,fail:0,na:0,nochk:ctx.extra};
+  ctx.rules.forEach(([key,name,req])=>{
+   const f=VCHK[key];if(!f){st.nochk++;return}
+   const o=f(g,req);
+   if(o.s==="fail"){st.fail++;o.v.forEach(v=>p.viol.push({rule:name,req,got:v.got,rows:v.rows,text:name+": "+(p.rows[v.rows[0]].c||"(unlabeled)")+" to "+(p.rows[v.rows[1]].c||"(unlabeled)")+" is "+vIn(v.got)+", needs "+vIn(req)}))}
+   else st[o.s]++;
+  });
+  p.vstat=st;
+ }
+ if(!p.vlock){
+  if(p.viol.length&&!p.result){p.result="fail";p.done=true;p.auto=true}
+  else if(!p.viol.length&&p.auto){p.result=null;p.done=false;p.auto=false}
+ }
+}
+function validateAll(){const c=vctx();S.poles.forEach(p=>validatePole(p,c));return c}
+function vsumHtml(p){
+ const st=p.vstat;if(!st)return'<div class="vsum">Clearance checks: not run. The selected Standard has no clearance rules.</div>';
+ const a=[];
+ if(st.fail)a.push(`<b class="bad">${st.fail} clearance rule${st.fail===1?"":"s"} failed</b>`);
+ else if(st.pass)a.push(`<b class="good">All ${st.pass} clearance check${st.pass===1?"":"s"} passed</b>`);
+ else a.push("No clearance rule applies to this pole");
+ const nc=st.na+st.nochk;
+ if(nc)a.push(`<span title="Not checked: rules for midspan, anchors, comm arm length and Q &amp; R need data a KOE does not have. Some rules do not apply to the cables on this pole.">${nc} not checked</span>`);
+ return`<div class="vsum">${a.join(" · ")}</div>`;
+}
+const vRowNote=(p,j)=>p.viol.filter(v=>v.rows.includes(j)).map(v=>esc(v.text)).join("<br>");
+function syncPole(id){
+ const p=findPole(id);if(!p)return;
+ validatePole(p);
+ const item=document.querySelector('.pole[data-id="'+CSS.escape(id)+'"]');if(!item)return;
+ item.classList.toggle("pass",p.result==="pass");item.classList.toggle("fail",p.result==="fail");
+ item.querySelector(".pdone").innerHTML=chipHtml(p.result,p.auto);
+ const b=item.querySelector(".accb");
+ if(b&&b.dataset.r){
+  const vs=b.querySelector(".vsum");if(vs)vs.outerHTML=vsumHtml(p);
+  b.querySelectorAll("tr[data-j]").forEach(tr=>{const j=+tr.dataset.j,n=vRowNote(p,j);tr.classList.toggle("vbad",!!n);const e=tr.querySelector(".vn");if(e)e.innerHTML=n});
+  b.querySelectorAll(".rv").forEach(o=>{o.checked=o.dataset.r===p.result});
+ }
+ pendSave=true;clearTimeout(pt);pt=setTimeout(flushSave,400);
+ updHead();
+}
+const chipHtml=(r,auto)=>r==="pass"?CHK+" Passed":r==="fail"?XI+" Failed"+(auto?" \u00b7 Clearance":""):"";
+function setResult(p,v){p.result=v;p.done=!!v;p.auto=false;p.vlock=true}
+function bindFt(el,set,id,j){
+ const er=el.parentNode.querySelector(".ferr"),clr=()=>{el.classList.remove("bad");if(er)er.textContent=""};
+ el.onfocus=()=>hlRow(j,true);
+ el.oninput=()=>{
+  const c=el.value.replace(/[^0-9'"‘’“”\-\s.]/g,"");if(c!==el.value)el.value=c;
+  clr();
+  if(!c.trim())set("");else{const v=parseFtIn(c);if(v==null)return;set(fmtFt(v))}
+  pendSave=true;clearTimeout(pt);pt=setTimeout(flushSave,400);syncPole(id);refreshView(id,j);
+ };
+ const fin=()=>{
+  const c=el.value.trim();
+  if(!c){set("");el.value="";clr()}
+  else{const v=parseFtIn(c);if(v==null){el.classList.add("bad");if(er)er.textContent='Use feet and inches, like 35\'-0". Not saved.';hlRow(j,false);return}const n=fmtFt(v);el.value=n;set(n);clr()}
+  pendSave=true;flushSave();syncPole(id);refreshView(id,j);hlRow(j,false);
+ };
+ el.onchange=fin;el.onblur=fin;
+}
+function bindBody(b,id,item,d){
+ const p=findPole(id);
+ const again=()=>{validatePole(p);b.innerHTML=poleBody(p);bindBody(b,id,item,d);item.querySelector(".pm").textContent=p.rows.length+" cable"+(p.rows.length===1?"":"s");syncPole(id);showPole(id)};
+ b.querySelectorAll("tr[data-j]").forEach(tr=>{
+  const j=+tr.dataset.j,row=p.rows[j];
+  tr.onmouseenter=()=>hlRow(j,true);tr.onmouseleave=()=>{if(!tr.contains(document.activeElement))hlRow(j,false)};
+  tr.querySelector("[data-xj]").onclick=()=>{(rowUndo[id]=rowUndo[id]||[]).push({row,idx:j});p.rows.splice(j,1);flushSave();save();again()};
+  bindFt(tr.querySelector("input.pv"),v=>{row.prop=v},id,j);
+  tr.querySelectorAll("input.cc").forEach(el=>{
+   if(el.dataset.f==="cur")bindFt(el,v=>{row.cur=v},id,j);
+   else{el.oninput=()=>{row.c=el.value;pendSave=true;clearTimeout(pt);pt=setTimeout(flushSave,400);syncPole(id);refreshView(id,j)};el.onchange=flushSave;el.onfocus=()=>hlRow(j,true);el.onblur=()=>hlRow(j,false)}
+  });
+ });
+ b.querySelectorAll("[data-ins]").forEach(x=>x.onclick=()=>{const k=+x.dataset.ins;p.rows.splice(k,0,{c:"",cur:"",prop:"",added:true});flushSave();save();again();const f=b.querySelector('tr[data-j="'+k+'"] input.cc');if(f)f.focus()});
+ const ru=b.querySelector("[data-ru]");
+ if(ru)ru.onclick=()=>{const u=rowUndo[id].pop();p.rows.splice(Math.min(u.idx,p.rows.length),0,u.row);save();again()};
+ b.querySelectorAll(".rv").forEach(cb=>cb.onchange=()=>{
+  setResult(p,cb.checked?cb.dataset.r:null);
+  b.querySelectorAll(".rv").forEach(o=>{o.checked=o.dataset.r===p.result});
+  flushSave();save();
+  item.classList.toggle("pass",p.result==="pass");item.classList.toggle("fail",p.result==="fail");
+  item.querySelector(".pdone").innerHTML=chipHtml(p.result);
+  if(p.result){openPole=null;d.open=false;showPole(null)}else showPole(id);
+  updHead();
+ });
+}
+function drawPoles(){
+ const el=$("#plist");if(!el)return;
+ const vis=poleItems(),u=undoP[undoP.length-1];
+ el.innerHTML=(u?`<div class="undo" role="status"><span>Deleted “${esc(u.p.name)}”.</span><button class="btn" id="pundo">Undo</button></div>`:"")+
+ `<div class="acc">${vis.length?vis.map(p=>`<div class="item pole ${p.result||""}" data-id="${esc(p.id)}"><details name="pole" ${openPole===p.id?"open":""}><summary><span class="pn">${esc(p.name)}</span><span class="pm">${p.rows.length} cable${p.rows.length===1?"":"s"}</span><span class="pdone">${chipHtml(p.result,p.auto)}</span></summary><div class="accb"></div></details><button class="del" data-dp="${esc(p.id)}" title="Delete pole" aria-label="Delete ${esc(p.name)}">${TRASH}</button></div>`).join(""):`<p class="saved" style="text-align:left">${S.poles.length?"No poles match your search.":"No poles to show."}</p>`}</div>`;
+ el.querySelectorAll(".pole").forEach(item=>{
+  const d=item.querySelector("details"),id=item.dataset.id,b=d.querySelector(".accb");
+  const fill=()=>{if(b.dataset.r)return;b.dataset.r=1;b.innerHTML=poleBody(findPole(id));bindBody(b,id,item,d)};
+  if(d.open)fill();
+  d.ontoggle=()=>{
+   if(d.open){openPole=id;el.querySelectorAll("details[name=pole][open]").forEach(o=>{if(o!==d)o.open=false});fill();showPole(id)}
+   else if(openPole===id){openPole=null;showPole(null)}
+  };
+  const x=item.querySelector(".del");
+  x.onclick=()=>twoStep(x,()=>{const i=S.poles.findIndex(q=>q.id===id);if(i<0)return;flushSave();const nm=S.poles[i].name;undoP.push({p:S.poles[i],i});S.poles.splice(i,1);if(openPole===id)openPole=null;logAct("Pole deleted",nm);save();drawPoles();updHead()},"Confirm delete");
+ });
+ showPole(vis.some(q=>q.id===openPole)?openPole:null);
+ const ub=$("#pundo");
+ if(ub)ub.onclick=()=>{const u=undoP.pop();S.poles.splice(Math.min(u.i,S.poles.length),0,u.p);logAct("Pole restored",u.p.name);save();drawPoles();updHead()};
+}
+function b2(){
+ $("#koefile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)loadKoe(f)};
+ if(!S.koe)return;
+ validateAll();
+ $("#exlog").onclick=()=>{saveFile("koe-load-log.txt","Stake Sheet Workbench - KOE load log\n"+"=".repeat(38)+"\n\n"+S.loadLog.join("\n"),"text/plain");logAct("Load log exported","koe-load-log.txt")};
+ $("#pq").oninput=e=>{pq=e.target.value;drawPoles();updHead()};
+ $("#psort").onchange=e=>{psort=e.target.value;drawPoles()};
+ document.querySelectorAll(".menu").forEach(m=>{const bt=m.querySelector(".mbtn");bt.onclick=e=>{e.stopPropagation();const o=!m.classList.contains("open");closeMenus();if(o){m.classList.add("open");bt.setAttribute("aria-expanded","true")}}});
+ document.querySelectorAll("[data-m]").forEach(x=>x.onclick=()=>{poleItems().forEach(q=>{if(!q.result)setResult(q,x.dataset.m)});openPole=null;closeMenus();save();drawPoles();updHead()});
+ document.querySelectorAll("[data-c]").forEach(x=>x.onclick=e=>{
+  if(!x.dataset.arm){e.stopPropagation();x.dataset.arm=1;x.classList.add("arm");x.textContent="Click again to clear";clearTimeout(clrT);clrT=setTimeout(()=>{delete x.dataset.arm;x.classList.remove("arm");updHead()},4000);return}
+  const c=x.dataset.c;poleItems().forEach(q=>{if(c==="all"||q.result===c)setResult(q,null)});delete x.dataset.arm;x.classList.remove("arm");closeMenus();save();drawPoles();updHead();
+ });
+ drawPoles();updHead();
+}
+function closeMenus(){document.querySelectorAll(".menu.open").forEach(m=>{m.classList.remove("open");m.querySelector(".mbtn").setAttribute("aria-expanded","false");m.querySelectorAll("[data-arm]").forEach(x=>{delete x.dataset.arm;x.classList.remove("arm")})});if(window.updHead)updHead()}
+document.addEventListener("click",e=>{if(!e.target.closest(".menu"))closeMenus()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenus()});
+window.addEventListener("pagehide",flushSave);
+/* ---- activity log ---- */
+let actq="",actsort="new";
+const ACTS=[["new","Newest first"],["old","Oldest first"],["action","Action (A–Z)"],["step","Step"]];
+function logAct(a,d){S.activity.push({t:Date.now(),a,d:d||"",s:S.step});if(S.activity.length>1000)S.activity.splice(0,S.activity.length-1000);save();drawAct()}
+function actItems(){
+ const q=key(actq),l=S.activity.map((x,i)=>({x,i})).filter(({x})=>!q||key(x.a+" "+x.d+" "+fmtDT(x.t,true)+" step "+x.s).includes(q));
+ const c={new:(a,b)=>b.x.t-a.x.t||b.i-a.i,old:(a,b)=>a.x.t-b.x.t||a.i-b.i,action:(a,b)=>a.x.a.localeCompare(b.x.a)||b.x.t-a.x.t,step:(a,b)=>a.x.s-b.x.s||b.x.t-a.x.t}[actsort];
+ return l.sort(c);
+}
+function drawAct(){
+ const el=$("#actlist");if(!el)return;
+ const l=actItems();
+ $("#actn").textContent=l.length===S.activity.length?S.activity.length+" entr"+(S.activity.length===1?"y":"ies"):l.length+" of "+S.activity.length+" entries";
+ el.innerHTML=l.length?l.map(({x})=>`<li><div class="at">${esc(fmtDT(x.t))} · Step ${x.s}</div><div class="aa">${esc(x.a)}</div>${x.d?`<div class="ad">${esc(x.d)}</div>`:""}</li>`).join(""):`<li class="un">${S.activity.length?"No activity matches your search.":"No activity yet."}</li>`;
+}
+(function(){
+ const act=$("#act"),btn=$("#actBtn"),setAct=o=>{act.classList.toggle("open",o);act.setAttribute("aria-hidden",String(!o));document.body.classList.toggle("actopen",o);btn.setAttribute("aria-expanded",String(o));if(o){drawAct();$("#actq").focus()}};
+ btn.onclick=()=>setAct(!act.classList.contains("open"));
+ $("#actclose").onclick=()=>{setAct(false);btn.focus()};
+ act.addEventListener("keydown",e=>{if(e.key==="Escape"){setAct(false);btn.focus()}});
+ $("#actsort").innerHTML=ACTS.map(([k,t])=>`<option value="${k}">Sort: ${t}</option>`).join("");
+ $("#actq").oninput=e=>{actq=e.target.value;drawAct()};
+ $("#actsort").onchange=e=>{actsort=e.target.value;drawAct()};
+})();
+function v3(){
+ const rows=["Sheet 1","Sheet 2","Sheet 3"].map(s=>`<tr><td>${s}.csv</td><td><span class="tag">Placeholder</span></td><td style="text-align:right"><button class="btn" disabled>Export</button></td></tr>`).join("");
+ return `<h2>Export the CSVs</h2>
+ <p class="lead">One CSV per KOE sheet, calculated with <b>${esc(cfgName())}</b>. Load these into O-Calc, run your reports, then come back for step 4. Your progress is saved.</p>
+ <div class="note">Placeholder rows. Real sheet names and exports arrive with the conversion logic.</div>
+ <table><thead><tr><th>File</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+ <div style="margin-top:16px"><button class="btn pri" disabled>Export all as ZIP</button></div>${nav()}`;
+}
+function v4(){
+ return `<h2>Upload the O-Calc PDFs</h2>
+ <p class="lead">Add the PDF reports, one per pole. Tables are read from the text in each file and images are ignored.</p>
+ <div class="note">Progress below is simulated. PDF reading comes in the next build.</div>
+ <label class="drop" id="drop"><input id="pdffiles" type="file" accept=".pdf,application/pdf" multiple><strong>Drop PDFs here or click to browse</strong><small>You can add many files at once.</small></label>
+ <div id="pdfbox"></div>${nav()}`;
+}
+function pdfList(){
+ const box=$("#pdfbox");if(!box)return;
+ if(!S.pdfs.length){box.innerHTML="";return}
+ const d=S.pdfs.filter(p=>p.pct>=100).length,t=Math.round(S.pdfs.reduce((a,p)=>a+p.pct,0)/S.pdfs.length);
+ box.innerHTML=`<div class="total"><span>${d} of ${S.pdfs.length} processed</span><div class="bar"><i style="width:${t}%"></i></div><b>${t}%</b></div>
+ <table><thead><tr><th>File</th><th>Size</th><th>Progress</th><th></th></tr></thead><tbody>${S.pdfs.map((p,i)=>`<tr><td>${esc(p.name)}</td><td>${fmt(p.size)}</td><td><div class="bar"><i style="width:${p.pct}%"></i></div></td><td><button class="link rmv" data-rm="${i}">Remove</button></td></tr>`).join("")}</tbody></table>`;
+ box.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{S.pdfs.splice(+b.dataset.rm,1);save();pdfList();renderRail();syncNext()});
+}
+function syncNext(){const x=$("#next");if(x)x.disabled=!complete(S.step)}
+let timer=null;
+function tick(){
+ if(timer)return;
+ timer=setInterval(()=>{
+  let busy=false;
+  S.pdfs.forEach(p=>{if(p.pct<100){p.pct=Math.min(100,p.pct+8+Math.random()*10);busy=true}});
+  if($("#pdfbox")){pdfList();syncNext();renderRail()}
+  if(!busy){clearInterval(timer);timer=null;save()}
+ },180);
+}
+function b4(){
+ bindDrop($("#drop"),$("#pdffiles"),fs=>{
+  fs.filter(f=>/\.pdf$/i.test(f.name)).forEach(f=>S.pdfs.push({name:f.name,size:f.size,pct:0}));
+  save();pdfList();syncNext();tick();
+ });
+ pdfList();if(S.pdfs.some(p=>p.pct<100))tick();
+}
+function v5(){
+ return `<h2>Final Excel</h2>
+ <p class="lead">Review what will go into the workbook, then export it.</p>
+ <div class="sum">
+  <div><small>Standard</small><b>${esc(cfgName())}</b></div>
+  <div><small>KOE file</small><b>${S.koe?esc(S.koe.name):"None"}</b></div>
+  <div><small>O-Calc PDFs</small><b>${S.pdfs.length} poles</b></div>
+ </div>
+ <div class="note">The merge and Excel export are not built yet.</div>
+ <button class="btn pri" disabled>Export Excel</button>${nav()}`;
+}
+const VIEWS=[null,[v1,b1],[v2,b2],[v3,()=>{}],[v4,b4],[v5,()=>{}]];
+function render(){
+ if(!reachable(S.step))S.step=1;
+ renderRail();
+ const [v,b]=VIEWS[S.step];
+ $("#main").innerHTML=`<button class="btn startover" id="reset" title="Clears this run. Saved standards are kept."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Start over</button>`+v();
+ const rb=$("#reset");rb.onclick=()=>startOver(rb);
+ bindNav();b();
+}
+const rdlg=$("#rdlg");
+function startOver(btn){
+ const orig=btn.innerHTML;let ok=false;
+ btn.style.visibility="hidden";
+ rdlg.innerHTML=`<div class="dh"><h2>Start over?</h2></div>
+ <div class="note">All the progress in this run will be lost. This cannot be undone. Your saved standards are saved in the settings.</div>
+ <p>If you want to continue, type <b>I agree</b> in the box below and click OK.</p>
+ <label class="fld"><input id="iag" autocomplete="off" placeholder="Type I agree" aria-label="Type I agree to continue"></label>
+ <div class="row"><button class="btn" id="rc">Cancel</button><button class="btn" id="rok">OK</button></div>`;
+ rdlg.onclose=()=>{btn.style.visibility="";if(ok)armReset(btn,orig)};
+ const done=()=>{ok=$("#iag").value.trim().toLowerCase()==="i agree";rdlg.close()};
+ $("#rc").onclick=()=>rdlg.close();
+ $("#rok").onclick=done;
+ $("#iag").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();done()}};
+ rdlg.showModal();$("#iag").focus();
+}
+function armReset(b,orig){
+ b.classList.add("armed");b.textContent="Click again to confirm start over";
+ const t=setTimeout(()=>{b.classList.remove("armed");b.innerHTML=orig;b.onclick=()=>startOver(b)},6000);
+ b.onclick=()=>{clearTimeout(t);S=Object.assign(def(),{cfgs:S.cfgs});save();drawAct();render()};
+}
+function twoStep(b,fn,label){if(b.dataset.arm){fn();return}const t=b.innerHTML;b.dataset.arm=1;b.textContent=label||"Click again to confirm";setTimeout(()=>{delete b.dataset.arm;b.innerHTML=t},4000)}
+async function saveFile(name,text,type){
+ try{const d=window.claude&&await window.claude.use("downloads");if(d){await d.save({filename:name,data:text});return}}catch(e){if(e&&e.code==="declined")return}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+}
+const dlg=$("#dlg"),sdlg=$("#sdlg");let sq="",stab="std",openStd=null,fm=null,pend=null,smsg="",smok=false,undoL=[];
+const IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+const PLUS=IC+'<path d="M12 5v14"/><path d="M5 12h14"/></svg>',TRASH=IC+'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',EDIT=IC+'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',DL=IC+'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',LOAD=IC+'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>',PEN=EDIT,CHK=IC+'<path d="M20 6 9 17l-5-5"/></svg>',XI=IC+'<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+const uid=()=>"c-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const key=n=>n.trim().toLowerCase();
+const nameTaken=(n,skip)=>S.cfgs.some(c=>c.id!==skip&&key(c.name)===key(n));
+const uniq=(n,names)=>{let m=n,i=2;while(names.has(key(m)))m=n+" ("+(i++)+")";names.add(key(m));return m};
+const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"standard";
+const parseR=r=>{try{return JSON.parse(r)}catch(e){return r}};
+const pretty=r=>{try{return fmtRules(JSON.parse(r))}catch(e){return r}};
+$("#settingsBtn").onclick=()=>{stab="std";sq="";pend=null;smsg="";undoL=[];drawSettings();dlg.showModal()};
+async function readImport(f){
+ try{const j=JSON.parse(await f.text());
+  let l=Array.isArray(j.cfgs)?j.cfgs:(j&&j.name?[j]:null);if(!l)throw 0;
+  l=l.filter(c=>c&&c.name).map(c=>({oid:c.id,name:String(c.name),desc:String(c.desc||c.description||""),rules:typeof c.rules==="string"?c.rules:JSON.stringify(c.rules||{},null,2)}));
+  if(!l.length)throw 0;
+  pend={file:f.name,cfgs:l,selected:j.selected};smsg=""
+ }catch(e){pend=null;smok=false;smsg="That file is not a valid baseline or standard file. Check it and try again."}
+ drawSettings();
+}
+function drawSettings(){
+ const sc0=dlg.scrollTop;
+ const T=stab==="std",vis=S.cfgs.filter(x=>!sq||key(x.name+" "+x.desc).includes(key(sq)));
+ let h=`<div class="dh"><h2>Settings</h2><button class="link" id="dclose">Close</button></div>
+ <div class="tabs" role="tablist"><button class="tab ${T?"on":""}" role="tab" aria-selected="${T}" data-t="std">Standards</button><button class="tab ${T?"":"on"}" role="tab" aria-selected="${!T}" data-t="bak">Backup &amp; Restore</button></div>`;
+ if(T)h+=`<div class="hrow"><h3>Standards</h3><span class="hbtns"><button class="btn" id="newcfg">${PLUS}Create new standard</button></span></div>
+ <input id="sq" class="sq" type="search" placeholder="Search standards by name or description" value="${esc(sq)}" aria-label="Search standards">
+ ${undoL.length?`<div class="undo" role="status"><span>Deleted \u201c${esc(undoL[undoL.length-1].c.name)}\u201d.</span><button class="btn" id="undo">Undo</button></div>`:""}
+ <div class="acc">${vis.length?vis.map(x=>`<div class="item"><details name="std" data-id="${esc(x.id)}" ${openStd===x.id?"open":""}><summary>${esc(x.name)}</summary><div class="accb"><div class="tbl" style="margin-top:6px;border-top:0"><div class="tr ro"><div class="lb">Name</div><div class="vl">${esc(x.name)}</div></div><div class="tr ro"><div class="lb">Description</div><div class="vl">${vh("desc",x.desc)}</div></div></div>${rulesView(x.rules,null,false)}</div></details><button class="del" data-d="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.name)}">${TRASH}</button><button class="dlb" data-dl="${esc(x.id)}" title="Export" aria-label="Export ${esc(x.name)}">${DL}</button></div>`).join(""):'<p class="saved">'+(S.cfgs.length?"No standards match your search.":"No standards yet.")+'</p>'}</div>`;
+ else h+=`<h3 style="margin-top:18px">Backup and transfer</h3>
+ <p class="lead">Export baseline saves all your standards and your current selection as one file. Import it in another browser or on another machine to get the same setup.</p>
+ <button class="btn" id="dl">Export baseline</button>
+ <p class="lead" style="margin-top:18px">Export all saves every standard in one file, without your current selection.</p>
+ <button class="btn" id="dlall" ${S.cfgs.length?"":"disabled"}>${DL}Export all</button>
+ <p class="lead" style="margin-top:18px">Import a baseline file, or a single standard file.</p>
+ <input type="file" id="impf" accept=".json,application/json">
+ ${pend?`<div class="note" style="margin-top:12px">Found ${pend.cfgs.length} standard(s) in ${esc(pend.file)}.</div><label><input type="radio" name="mode" value="append" checked> Import and append to the current standards</label><br><label><input type="radio" name="mode" value="overwrite"> Import and overwrite all current standards</label><br><button class="btn pri" id="doimp" style="margin-top:10px">Import</button>`:""}
+ <h3>Reset to default</h3>
+ <p class="lead">Replaces all your standards with the two built-in ones. This cannot be undone, so export a baseline first if you may want your standards back.</p>
+ <button class="btn" id="rst">Reset to default</button>
+ <p class="err ${smok?"ok":""}">${esc(smsg)}</p>`;
+ dlg.innerHTML=h;dlg.scrollTop=sc0;
+ $("#dclose").onclick=()=>dlg.close();
+ dlg.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{stab=b.dataset.t;smsg="";drawSettings();dlg.scrollTop=0});
+ if(T){
+  dlg.querySelectorAll("details[data-id]").forEach(d=>d.ontoggle=()=>{if(d.open)openStd=d.dataset.id;else if(openStd===d.dataset.id)openStd=null});
+  dlg.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>twoStep(b,()=>{const id=b.dataset.d,i=S.cfgs.findIndex(c=>c.id===id);if(i<0)return;const c=S.cfgs[i],sel=S.cfg===id;undoL.push({c,i,sel,work:sel?S.work:null});S.cfgs.splice(i,1);if(sel){S.cfg=null;S.work=null}if(openStd===id)openStd=null;save();render();drawSettings()},"Confirm delete"));
+  $("#sq").oninput=e=>{const p=e.target.selectionStart;sq=e.target.value;drawSettings();const n=$("#sq");n.focus();n.setSelectionRange(p,p)};
+  dlg.querySelectorAll("[data-dl]").forEach(b=>b.onclick=()=>{const x=S.cfgs.find(c=>c.id===b.dataset.dl);saveFile("standard-"+slug(x.name)+".json",JSON.stringify({name:x.name,description:x.desc,rules:parseR(x.rules)},null,2),"application/json")});
+  $("#newcfg").onclick=()=>openForm("new");
+  const ub=$("#undo");
+  if(ub)ub.onclick=()=>{
+   const u=undoL.pop(),c=Object.assign({},u.c);
+   if(S.cfgs.some(x=>x.id===c.id))c.id=uid();
+   if(nameTaken(c.name))c.name=uniq(c.name,new Set(S.cfgs.map(x=>key(x.name))));
+   S.cfgs.splice(Math.min(u.i,S.cfgs.length),0,c);
+   if(u.sel&&!S.cfg){S.cfg=c.id;if(u.work&&c.id===u.c.id)S.work=u.work}
+   openStd=c.id;save();render();drawSettings();
+  };
+  return;
+ }
+ $("#dlall").onclick=()=>saveFile("koe-workbench-standards.json",JSON.stringify({app:"koe-ocalc-workbench",version:1,exportedAt:new Date().toISOString(),cfgs:S.cfgs.map(x=>({id:x.id,name:x.name,desc:x.desc,rules:parseR(x.rules)}))},null,2),"application/json");
+ $("#dl").onclick=()=>saveFile("koe-workbench-baseline.json",JSON.stringify({app:"koe-ocalc-workbench",version:1,exportedAt:new Date().toISOString(),selected:S.cfg,cfgs:S.cfgs},null,2),"application/json");
+ $("#impf").onchange=e=>{const f=e.target.files[0];if(f)readImport(f)};
+ $("#rst").onclick=e=>twoStep(e.currentTarget,()=>{S.cfgs=SEED();if(!S.cfgs.some(c=>c.id===S.cfg))S.cfg=null;openStd=null;pend=null;smok=true;smsg="Standards reset to the defaults.";save();render();drawSettings()});
+ const di=$("#doimp");
+ if(di)di.onclick=()=>{
+  const mode=dlg.querySelector("input[name=mode]:checked").value,n=pend.cfgs.length;let ren=0;
+  const mk=(c,id,names)=>{const nm=uniq(c.name,names);if(nm!==c.name)ren++;return{id,name:nm,desc:c.desc,rules:c.rules}};
+  if(mode==="overwrite"){const names=new Set();S.cfgs=pend.cfgs.map(c=>mk(c,c.oid||uid(),names));S.cfg=S.cfgs.some(c=>c.id===pend.selected)?pend.selected:null}
+  else{const names=new Set(S.cfgs.map(c=>key(c.name)));S.cfgs=S.cfgs.concat(pend.cfgs.map(c=>mk(c,uid(),names)))}
+  pend=null;smok=true;smsg="Imported "+n+" standard(s) ("+mode+")."+(ren?" "+ren+" renamed to keep names unique.":"");save();render();drawSettings();
+ };
+}
+const SECS=[["onPole","Clearance on pole"],["midspan","Midspan clearance"],["qr","Q & R values"]];
+function rulesToForm(r){
+ const secs={onPole:[],midspan:[],qr:[]};let o;
+ try{o=JSON.parse(r)}catch(e){return{secs,other:String(r)}}
+ if(!o||typeof o!=="object"||Array.isArray(o))return{secs,other:JSON.stringify(o)};
+ const rest=Object.assign({},o),extra={};
+ if(o.clearances&&typeof o.clearances==="object"&&!Array.isArray(o.clearances)){
+  Object.keys(o.clearances).forEach(k=>{const v=o.clearances[k];
+   if(secs[k]&&Array.isArray(v))secs[k]=v.map(x=>({n:String(x&&x.name||""),v:x&&typeof x.inches==="number"?fmtLen(x.inches):""}));
+   else extra[k]=v});
+  if(Object.keys(extra).length)rest.clearances=extra;else delete rest.clearances;
+ }
+ return{secs,other:Object.keys(rest).length?fmtRules(rest):""};
+}
+function formToRules(){
+ let other={};const t=fm.other.trim();
+ if(t){try{other=JSON.parse(t)}catch(e){return{err:"Other rules must be valid JSON. "+e.message}}
+  if(!other||typeof other!=="object"||Array.isArray(other))return{err:"Other rules must be a JSON object, like { }."}}
+ const cl=Object.assign({},other.clearances&&typeof other.clearances==="object"?other.clearances:{});
+ for(const [k,title] of SECS){
+  const rows=[];
+  for(const r of fm.secs[k]){
+   const n=r.n.trim(),v=r.v.trim();if(!n&&!v)continue;
+   if(!n)return{err:"A row in “"+title+"” has a length but no description."};
+   const L=parseLen(v);
+   if(L==null)return{err:"“"+n+"” in "+title+": enter a length like 40\" or 16' 6\"."};
+   rows.push({name:n,inches:L});
+  }
+  if(rows.length)cl[k]=rows;else delete cl[k];
+ }
+ const out={};if(Object.keys(cl).length)out.clearances=cl;
+ Object.keys(other).forEach(k=>{if(k!=="clearances")out[k]=other[k]});
+ return{rules:Object.keys(out).length?fmtRules(out):"{}"};
+}
+function openForm(mode,id){
+ const c=mode==="edit"?S.cfgs.find(x=>x.id===id):null;
+ fm=Object.assign({mode,id,name:c?c.name:"",desc:c?c.desc:"",pick:false,hint:""},rulesToForm(c?c.rules:"{}"));
+ drawForm();sdlg.showModal();
+}
+function drawForm(){
+ const ed=fm.mode==="edit",sc=sdlg.scrollTop;
+ const secs=SECS.map(([k,t])=>`<div class="csec"><div class="csh"><h3>${t}</h3><button type="button" class="btn" data-add="${k}">${PLUS}Add row</button></div>${fm.secs[k].length?fm.secs[k].map((r,i)=>`<div class="crow"><input class="cn" data-s="${k}" data-i="${i}" value="${esc(r.n)}" placeholder="Description" aria-label="Description"><input class="cv" data-s="${k}" data-i="${i}" value="${esc(r.v)}" placeholder="e.g. 40&quot;" aria-label="Length"><button type="button" class="ib rm" data-xr="${k}:${i}" title="Remove row" aria-label="Remove row">${XI}</button></div>`).join(""):'<p class="saved" style="margin:6px 0">No rows yet. Click Add row.</p>'}</div>`).join("");
+ sdlg.innerHTML=`<div class="dh"><h2>${ed?"Edit standard":"Create new standard"}</h2>${ed?"":`<button class="btn" id="loadbtn" ${S.cfgs.length?"":"disabled"}>${LOAD}Load standard</button>`}</div>
+ ${fm.pick?`<div class="fld">Choose a standard to load<div class="cb" id="lcb"><input autocomplete="off" placeholder="Search standards"><ul class="cbl" hidden></ul></div></div>`:""}
+ ${fm.hint?`<div class="note" style="margin-top:12px">${esc(fm.hint)}</div>`:""}
+ <label class="fld">Name<input id="fn" value="${esc(fm.name)}"></label>
+ <label class="fld">Description<input id="fd" value="${esc(fm.desc)}"></label>
+ <p class="lead" style="margin:16px 0 0">Enter each length like <code>40"</code>, <code>5'</code> or <code>16' 6"</code>. Empty rows are ignored.</p>
+ ${secs}
+ <details class="oth" ${fm.other.trim()?"open":""}><summary>Other rules (JSON, optional)</summary><div class="fld"><textarea id="fo" rows="6" spellcheck="false" placeholder="For rules that are not clearances, such as PDF reading. Leave empty if none.">${esc(fm.other)}</textarea></div></details>
+ <div class="row stk"><p class="err" id="ferr"></p><button class="btn" id="fs">${ed?"Save":"Add"}</button><button class="btn" id="fc">Cancel</button></div>`;
+ sdlg.scrollTop=sc;
+ const rd=()=>{fm.name=$("#fn").value;fm.desc=$("#fd").value;fm.other=$("#fo").value;
+  sdlg.querySelectorAll(".cn").forEach(el=>{fm.secs[el.dataset.s][+el.dataset.i].n=el.value});
+  sdlg.querySelectorAll(".cv").forEach(el=>{fm.secs[el.dataset.s][+el.dataset.i].v=el.value})};
+ sdlg.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{rd();const k=b.dataset.add;fm.secs[k].push({n:"",v:""});drawForm();const l=sdlg.querySelectorAll('.cn[data-s="'+k+'"]');if(l.length)l[l.length-1].focus()});
+ sdlg.querySelectorAll("[data-xr]").forEach(b=>b.onclick=()=>{rd();const [k,i]=b.dataset.xr.split(":");fm.secs[k].splice(+i,1);drawForm()});
+ const lb=$("#loadbtn");if(lb)lb.onclick=()=>{rd();fm.pick=!fm.pick;drawForm()};
+ const lc=$("#lcb");if(lc){combo(lc,S.cfgs.map(c=>({id:c.id,name:c.name})),id=>{const x=S.cfgs.find(c=>c.id===id);fm.name=x.name;fm.desc=x.desc;Object.assign(fm,rulesToForm(x.rules));fm.pick=false;fm.hint="Loaded “"+x.name+"”. Change the name before adding, because names must be unique.";drawForm()},null);lc.querySelector("input").focus()}
+ $("#fc").onclick=()=>sdlg.close();
+ $("#fs").onclick=()=>{
+  rd();const n=fm.name.trim(),d=fm.desc.trim(),er=$("#ferr");
+  if(!n){er.textContent="Enter a name for this standard.";return}
+  if(nameTaken(n,ed?fm.id:null)){er.textContent="A standard named “"+n+"” already exists. Names must be unique.";return}
+  const res=formToRules();if(res.err){er.textContent=res.err;return}
+  const r=res.rules;
+  if(ed)Object.assign(S.cfgs.find(c=>c.id===fm.id),{name:n,desc:d,rules:r});
+  else{const id=uid();S.cfgs.push({id,name:n,desc:d,rules:r});openStd=id}
+  sdlg.close();save();render();drawSettings();
+ };
+}
+const pdlg=$("#pdlg");let pm="ask";
+const FN={name:"Name",desc:"Description",rules:"Rules"};
+function step1Next(){
+ const w=ensureWork(),c=w&&S.cfgs.find(x=>x.id===S.cfg);if(!w||!c)return;
+ if($("#main .editing")){$("#s1err").textContent="Finish your edit first. Click the green check to accept it or the red cross to cancel it.";return}
+ try{JSON.parse(w.rules.trim()||"{}")}catch(e){const er=$("#s1err");if(er)er.textContent="Rules must be valid JSON before you continue. "+e.message;return}
+ const ch=Object.keys(FN).filter(k=>(w[k]||"").trim()!==(c[k]||"").trim());
+ if(!ch.length){go(2);return}
+ pm="ask";drawPrompt(w,c,ch);pdlg.showModal();
+}
+function drawPrompt(w,c,ch){
+ const nm=esc(c.name);
+ if(pm==="ask"){
+  pdlg.innerHTML=`<div class="dh"><h2>Standard changed</h2></div>
+  <p>You changed the standard <b>\u201c${nm}\u201d</b> (${ch.map(k=>FN[k]).join(", ")}). Do you want to update <b>\u201c${nm}\u201d</b> in Settings, or save these changes as a new standard?</p>
+  <p class="saved">Cancel continues to the next step without saving anything to Settings.</p>
+  <p class="err" id="perr"></p>
+  <div class="row"><button class="btn" id="pc">Cancel</button><button class="btn" id="pn">Add as new standard</button><button class="btn" id="po">Overwrite \u201c${nm}\u201d</button></div>`;
+  $("#pc").onclick=()=>{pdlg.close();go(2)};
+  $("#pn").onclick=()=>{pm="new";drawPrompt(w,c,ch)};
+  $("#po").onclick=()=>{
+   const n=w.name.trim();
+   if(!n){$("#perr").textContent="The name is empty. Close this, give the standard a name, and try again.";return}
+   if(nameTaken(n,c.id)){$("#perr").textContent="Another standard is already named \u201c"+n+"\u201d. Close this and change the name, or choose Add as new standard.";return}
+   Object.assign(c,{name:n,desc:w.desc.trim(),rules:w.rules.trim()||"{}"});S.work=null;save();pdlg.close();go(2);
+  };
+ }else{
+  const sg=(!w.name.trim()||nameTaken(w.name))?uniq((w.name.trim()||"New standard")+" (modified)",new Set(S.cfgs.map(x=>key(x.name)))):w.name.trim();
+  pdlg.innerHTML=`<div class="dh"><h2>Save as new standard</h2></div><label class="fld">Name for the new standard<input id="pnn" value="${esc(sg)}"></label><p class="err" id="perr"></p><div class="row"><button class="btn" id="pb">Back</button><button class="btn" id="pa">Save and continue</button></div>`;
+  $("#pb").onclick=()=>{pm="ask";drawPrompt(w,c,ch)};
+  $("#pa").onclick=()=>{
+   const n=$("#pnn").value.trim();
+   if(!n){$("#perr").textContent="Enter a name for the new standard.";return}
+   if(nameTaken(n)){$("#perr").textContent="A standard named \u201c"+n+"\u201d already exists. Names must be unique.";return}
+   const id=uid();S.cfgs.push({id,name:n,desc:w.desc.trim(),rules:w.rules.trim()||"{}"});S.cfg=id;S.work=null;openStd=id;save();pdlg.close();go(2);
+  };
+ }
+}
+const HTABS=[["gen","General","#1F1B52"],["set","Settings","#0B6E8A"],["s1","Configuration","#2F7D4F"],["s2","Upload KOE","#8C6D00"],["s3","Export CSVs","#6B3FA0"],["s4","Upload O-Calc PDFs","#B0306A"],["s5","Final Excel","#0F5FA8"],["lim","Limitations","#5A5C7C"],["tip","Tips","#C2571A"],["fix","Known problems","#BE1E2D"]];
+const HELP={
+gen:`<h3>General</h3>
+<p>This tool turns a Katapult Output Excel (KOE) into CSV files for O-Calc, reads the PDF reports that O-Calc creates, and builds a final Excel file from both.</p>
+<div class="co lim"><p><b>Current status:</b> this is the interface preview. The wizard, file picking, saving, standards, and baseline export and import all work. Uploading the KOE and reviewing poles (step 2) also works. Creating CSVs, reading PDFs and building the Excel are <b>not built yet</b>.</p></div>
+<h4>Quick start</h4>
+<ol><li><b>Choose a standard.</b> It sets the rules used later.</li><li><b>Upload the KOE</b> (your Katapult Excel file) and review each pole.</li><li><b>Export the CSVs</b>, then load them into O-Calc and run your reports.</li><li><b>Upload the O-Calc PDFs</b>, one per pole.</li><li><b>Export the final Excel.</b></li></ol>
+<div class="co"><p><b>Tip:</b> you can close the page after step 3 while you work in O-Calc. Your place is saved. This tool cannot start O-Calc or send files to it for you.</p></div>
+<h4>Moving around</h4>
+<ul><li><b>Next</b> is greyed out until the current step is finished.</li><li><b>Back</b> returns to the previous step.</li><li>Click any finished step in the bar at the top to go back to it. Later steps stay locked until earlier ones are done. Colors show progress: green with a tick is completed, navy is in progress, and grey is not started.</li></ul>
+<h4>Saving and reloading</h4>
+<ul><li>Progress saves automatically in this browser. Reloading or closing the page keeps it, but uploaded PDFs must be added again.</li><li>The <b>Last saved</b> time at the top of the page, next to Help, shows the most recent save in your local time zone.</li><li>Reloading, closing the page or restarting the browser keeps your progress.</li><li><b>Saved:</b> current step, chosen standard, all standards, the poles from your KOE with their review marks and proposed measurements, and the names and sizes of your files.</li><li><b>Not saved:</b> the PDF files themselves. After returning, add the PDFs again. The KOE does not need to be added again.</li><li><b>Start over</b> (top right of the card) clears the current run. A warning explains that all progress will be lost and this cannot be undone. Type <b>I agree</b> and click <b>OK</b> to continue, or click <b>Cancel</b>. If the words are not typed correctly, OK works like Cancel and nothing changes. After a correct entry, the button turns red and says “Click again to confirm start over”. Click it to clear the run. Your standards are kept.</li></ul>
+<div class="co imp"><p><b>Important:</b> progress lives in this browser only. It is lost if you clear site data, use a private window, or open the tool in another browser, on another computer, or from a different file location. Use <b>Export baseline</b> to move standards. A run itself cannot be moved.</p></div>`,
+set:`<h3>Settings</h3>
+<p>Click <b>Settings</b> (top right) . It has two tabs: <b>Standards</b> to manage your standards, and <b>Backup &amp; Restore</b> to move them between computers or reset them.</p>
+<h4>Standards tab: create, export and delete</h4>
+<ul><li>Each standard is a row in a list. Click a row to open it and see its description and rules. The rules are shown as tables of Standard and Value. Settings only shows them. To change a value, choose the standard on Step 1 and edit it there. Only one is open at a time.</li><li><b>Search:</b> type in the search box above the list to filter by name or description.</li><li><b>Export:</b> move your mouse over a standard. A small round export button appears at its top right corner, next to the bin. Click it to save that standard as its own file. It can be imported on the Backup &amp; Restore tab. To save every standard at once, use <b>Export all</b> on that tab.</li><li><b>Create new standard:</b> opens a form. Enter a name and a short description, then fill in the three clearance lists: <b>Clearance on pole</b>, <b>Midspan clearance</b> and <b>Q &amp; R values</b>. Each row is a description and a length. Click <b>Add row</b> for more, and the round cross to remove a row. Then click <b>Add</b>. Click <b>Cancel</b> to close without saving.</li><li><b>Lengths</b> can be typed like <code>40"</code>, <code>5'</code> or <code>16' 6"</code>. They are saved in inches. Empty rows are ignored.</li><li><b>Other rules (JSON, optional)</b> at the bottom of the form is for rules that are not clearances, such as PDF reading.</li><li><b>Load standard</b> (in that form): type to search, then pick an existing standard, and the form fills in with its details. Handy for making a variation. Change the name before adding.</li><li><b>Delete:</b> move your mouse over a standard. A small round bin button appears at its top right corner. Click it, then click again to confirm. The bin turns red when you point at it. On a touch screen the buttons are always visible.</li><li><b>Undo:</b> after a delete, an <b>Undo</b> bar appears above the list. Click it to bring the standard back in its old place. Undo is available until you close Settings.</li><li><b>Names must be unique.</b> Capital letters do not count, so “Route A” and “route a” are the same name.</li></ul>
+<p>Saving checks every length and any other JSON rules. If something is wrong, you will see what to fix. The clearances are saved in the rules like this. The other rules are only an example, because that format is still being decided:</p>
+<pre><code>{
+  "clearances": {
+    "onPole": [ { "name": "Bolt to Bolt", "inches": 6 } ],
+    "midspan": [ { "name": "Highway", "inches": 222 } ],
+    "qr": [ { "name": "Comm. Cable to Comm. Cable", "inches": 9 } ]
+  },
+  "pdf": { "table": "Pole Loading", "field": "Max Stress %" }
+}</code></pre>
+<h4>Backup &amp; Restore tab: Export baseline</h4>
+<p>Saves one file, <code>koe-workbench-baseline.json</code>, with all your standards and the one currently selected. It does not include your KOE or PDFs.</p>
+<h4>Export all</h4>
+<p>Saves every standard in one file, <code>koe-workbench-standards.json</code>, without your current selection. It sits on this tab, below Export baseline.</p>
+<h4>Import</h4>
+<p>Choose a baseline file (or a single standard file), then pick how to add it:</p>
+<ul><li><b>Import and append:</b> adds the imported standards to your current ones.</li><li><b>Import and overwrite:</b> replaces all current standards with the imported ones.</li></ul>
+<p class="ex"><b>Example:</b> you have 3 standards and the file has 2. Append gives you 5. Overwrite gives you 2.</p>
+<p>If an imported standard has the same name as one you already have, it is renamed automatically, for example “Route A (2)”.</p>
+<div class="co imp"><p><b>Important:</b> overwrite cannot be undone. Export a baseline first if you might want the old setup back.</p></div>
+<p>A single standard file looks like this:</p>
+<pre><code>{ "name": "My rules", "description": "For route 12", "rules": {} }</code></pre>
+
+<h4>Reset to default</h4>
+<p>Replaces all your standards with the three built-in ones (Standard pole loading, Joint-use review and NW Electric Standards). Click once, then click again to confirm. Export a baseline first if you may want your standards back.</p>`,
+s1:`<h3>Step 1. Configuration (choose a standard)</h3>
+<p>Select one standard. A standard holds the rules for making CSVs and reading PDFs.</p>
+<p>Click the box and type to search, then pick a standard from the list. Its Name, Description and Rules appear below. The rules are shown as tables with two columns, <b>Standard</b> and <b>Value</b>.</p>
+<p class="ex"><b>Example:</b> type <code>pole</code> to find <code>Standard pole loading</code>. If the list is empty, open <b>Settings</b> and create a standard.</p>
+<p><b>Changing a value:</b> the Name and Description are shown as a simple list, and the rules as tables of Standard and Value. The <b>Name cannot be changed</b>. To change any other value, including every length in the tables, move your mouse over it and click the small pencil icon. Type a length like <code>40"</code>, <code>5'</code> or <code>16' 6"</code>. Two round buttons then appear: the <b>green check</b> accepts your change, and the <b>red cross</b> cancels it and brings back the previous value. Changed values are marked “(modified)”. When you click <b>Next</b>, you are asked what to do:</p>
+<ul><li><b>Overwrite:</b> updates that standard in Settings.</li><li><b>Add as new standard:</b> asks for a new, unique name, saves it in Settings and selects it.</li><li><b>Cancel:</b> goes to the next step using your changes, but saves nothing in Settings.</li></ul>
+<div class="co"><p><b>Tip:</b> a length must be a real length like <code>40"</code>, and any <b>Other rules (JSON)</b> must be valid JSON, before you can continue.</p></div>`,
+s2:`<h3>Step 2. Upload KOE</h3>
+<p>Use the file button to select the file. Accepted types: <code>.xlsx</code>, <code>.xlsm</code>, <code>.xls</code>. The file stays in your browser and is not sent anywhere. Each sheet in the KOE is one pole. Sheets with no data are skipped. Inside a sheet, any row whose <b>Measured</b> column (column B) is empty is ignored.</p>
+<h4>After loading</h4>
+<ul><li>The file name, size, last modified time and load time are shown. The browser does not share the folder path, so only the name is available.</li><li><b>Load another file:</b> choose it with the file button. You can <b>Append</b> (add the new poles, renaming a duplicate like “SCID 1-2 (2)”) or <b>Overwrite</b> (replace everything).</li><li><b>Export load log</b> (under the file name) saves a .txt file listing each sheet: loaded with its cable count, skipped, or rows ignored with their Excel row numbers.</li></ul>
+<p class="ex"><b>Example:</b> <code>Route12_Katapult.xlsx</code></p>
+<h4>Reviewing poles</h4>
+<ul><li>Each pole is a row in a list. Click it to open it. Only one pole is open at a time.</li><li>The table has three columns: <b>Cable</b> (company and type), <b>Current Measurement</b> (from the KOE), and <b>Proposed Measurement</b>. Proposed accepts feet and inches only, like <code>35'-0"</code>. Anything else is not saved and the field turns red.</li><li><b>Add a row:</b> move your mouse over a row and click the round plus on its top or bottom edge. The new row can be typed in, and the drawing updates once it has a height.</li><li><b>Remove a row:</b> hover over it and click the round X at its end. An <b>Undo</b> bar brings it back.</li><li>A row with no company or type shows “(unlabeled)”.</li><li>When you finish a pole, tick <b>Review result: Passed</b> (pale green) or <b>Failed</b> (pale red). The pole closes. Click it again to reopen it, and untick the box to remove the result.</li><li><b>Next</b> is greyed out until every pole has a result, passed or failed.</li></ul>
+<h4>Clearance checks</h4>
+<ul><li>When a file loads, every pole is checked against the Standard chosen in Step 1. A Standard with no clearance rules runs no checks.</li><li>A pole that breaks a rule is marked <b>Failed · Clearance</b> (pale red). The rows involved turn red with a note saying which rule and by how much, and their callouts on the drawing turn bold red.</li><li>The check uses the Proposed value when there is one, otherwise the Current value, and runs again after every edit, added or removed row. Strict: 39.9" fails a 40" rule. If an edit fixes every problem, the automatic Failed mark clears.</li><li>Once you tick Passed or Failed yourself, the tool no longer changes that pole's result, but the red rows still show.</li><li>Checked now: Low power, Streetlight, Street light drip loop, Transformer bottom and Power down guy to Top Communication, and Comm. Cable to Comm. Cable (every pair). Midspan, anchor, arm length, riser and Q &amp; R rules are shown as “not checked”.</li><li>The load log lists each failed pole and rule.</li></ul>
+<h4>Tools</h4>
+<ul><li><b>Search poles:</b> type part of a pole name. <b>Sort</b> orders the poles by name, review result or number of cables.</li><li><b>Mark all</b> is a menu: <b>Mark all passed</b> or <b>Mark all failed</b>. It changes only poles with no result yet. <b>Clear reviews</b> is a menu: <b>Clear passed</b>, <b>Clear failed</b> or <b>Clear all reviews</b>. Click the item twice to confirm. While a search is active, both menus act only on the poles shown.</li><li><b>Delete a pole:</b> move your mouse over it and click the round bin button at its top right corner, then click again to confirm. An <b>Undo</b> bar appears above the list.</li></ul>
+<h4>Activity log</h4>
+<ul><li>The vertical <b>Activity</b> tab at the right edge of the page opens a side panel with what you did and when: files loaded, poles deleted, steps changed and so on. Reviews and Settings changes are not recorded.</li><li>Search it or sort it (newest, oldest, action, step).</li></ul>
+<h4>Pole drawing</h4>
+<ul><li>When you open a pole, a side panel slides in on the right with a drawing of it, and the list gets narrower to make room. When no pole is open, the panel is hidden and the list uses the full width. On a narrow screen the drawing appears at the top of the open pole instead.</li><li>Dimensions on the left of the pole show the gap between each pair of attachments, and from the lowest one to the ground.</li><li>Each cable is a coloured arm at its height, with its measurement and name beside it, like <code>35'-0" - Company – Cable</code>. Colours: power, communication, street light, transformer, guy and other. The legend shows the ones on this pole.</li><li>When you type a <b>Proposed Measurement</b>, a dashed arm shows the new height and an arrow shows the move. Type it like <code>35'-0"</code> or <code>35' 6"</code>.</li><li>The <b>Current / Proposed</b> switch above the drawing shows either set of heights. In Proposed, a blank value uses the current one.</li><li>The magnifier button next to the switch opens a large version of the drawing. The switch works there too.</li><li>Click into a row to make its arm stand out in the drawing.</li></ul>
+<div class="co"><p><b>Tip:</b> your reviews and proposed measurements are saved as you go, and survive a reload.</p></div>`,
+s3:`<h3>Step 3. Export CSVs</h3>
+<p>One CSV is made for each sheet in the KOE, using your chosen standard. You can export them one by one or all together as a ZIP. Then load them into O-Calc yourself and create the reports.</p>
+<p class="ex"><b>Example:</b> a sheet named <code>Poles</code> becomes <code>Poles.csv</code>.</p>`,
+s4:`<h3>Step 4. Upload O-Calc PDFs</h3>
+<p>Add the reports, one PDF per pole. You can add many at once, and add more later. Only <code>.pdf</code> files are used. Tables are read from the text, and images are ignored. A bar shows each file and the overall progress. <b>Remove</b> deletes a file from the list.</p>
+<p class="ex"><b>Example:</b> <code>Pole_A101.pdf</code>, <code>Pole_A102.pdf</code></p>`,
+s5:`<h3>Step 5. Final Excel</h3>
+<p>Shows a summary of your standard, KOE file and PDF count. The export button will build one Excel file from the KOE and the PDF data.</p>`,
+lim:`<h3>Limitations</h3>
+<ul><li>Steps 3 to 5 do not process files yet (see Current status on the General tab).</li><li>Step 2 needs an internet connection to load the Excel reader. The offline build will include it.</li><li>Sheets with no data, and rows with an empty Measured column, are skipped.</li><li>The browser cannot show the folder path of a loaded file, only its name.</li><li>Clearance checks cover only the on-pole rules listed in Step 2. Rules that need span, sag, anchor or arm data are not checked.</li><li>The pole drawing is a schematic. Heights are to scale, but cable direction and arm length are not shown. Colours are guessed from the cable names.</li><li>O-Calc must be run by you. The tool cannot open it.</li><li>PDFs must contain real, selectable text. Scanned pages will not work.</li><li>Large batches of PDFs take longer. The page stays usable and shows progress.</li><li>When opened from the hosted preview, exports ask you to confirm. If you decline, nothing is saved.</li></ul>`,
+tip:`<h3>Tips</h3>
+<ul><li>Give standards clear names with a version, like <code>Standard v2</code>.</li><li>Export a baseline after every change and keep dated copies, like <code>baseline-2026-11-26.json</code>.</li><li>Work on one route at a time so file lists stay short.</li><li>Keep PDF names matching the pole IDs, like <code>Pole_A101.pdf</code>.</li><li>Keep your original KOE untouched. The tool only reads it.</li></ul>`,
+fix:`<h3>Known problems and fixes</h3>
+<ul><li><b>Next is greyed out:</b> finish the step. Step 1 needs a selected standard, step 2 needs every pole marked Passed or Failed, step 4 needs at least one PDF and all bars at 100%.</li><li><b>“Rules must be valid JSON”:</b> check for a missing comma, bracket or quotation mark.</li><li><b>Import says the file is not valid:</b> use a file made by <b>Export baseline</b>, or a single standard like the example on the Settings tab.</li><li><b>My progress is gone:</b> see the Important note on the General tab, under Saving and reloading.</li><li><b>An export did nothing:</b> look for a confirmation prompt and accept it.</li></ul>`,
+};
+let htab="gen";
+function drawHelp(focus){
+ const h=$("#help"),t=HTABS.find(x=>x[0]===htab);
+ h.style.setProperty("--tc",t[2]);
+ h.innerHTML=`<div class="dh"><h2>Help guide</h2><button class="link" id="hclose">Close</button></div><div class="hlayout"><div class="hbody" role="tabpanel" id="hpanel">${HELP[htab]}</div><div class="htabs" role="tablist" aria-orientation="vertical" aria-label="Help topics">${HTABS.map(x=>`<button type="button" class="htab ${x[0]===htab?"on":""}" role="tab" aria-selected="${x[0]===htab}" tabindex="${x[0]===htab?0:-1}" data-h="${x[0]}" style="--c:${x[2]}">${x[1]}</button>`).join("")}</div></div>`;
+ $("#hclose").onclick=()=>h.close();
+ const ids=HTABS.map(x=>x[0]);
+ h.querySelectorAll(".htab").forEach(b=>{
+  b.onclick=()=>{htab=b.dataset.h;drawHelp(true);h.scrollTop=0};
+  b.onkeydown=e=>{const d=e.key==="ArrowDown"?1:e.key==="ArrowUp"?-1:0;if(!d)return;e.preventDefault();htab=ids[(ids.indexOf(htab)+d+ids.length)%ids.length];drawHelp(true);h.scrollTop=0};
+ });
+ if(focus)h.querySelector(".htab.on").focus();
+}
+$("#helpBtn").onclick=()=>{htab="gen";drawHelp();$("#help").showModal();$("#help").scrollTop=0};
+S.pdfs.forEach(p=>{if(p.pct<100)p.pct=100});
+showSaved();
+render();
+</script>
+</body>
+</html>
