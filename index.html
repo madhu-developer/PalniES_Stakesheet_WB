@@ -216,6 +216,9 @@ dialog{overflow:auto}#help{width:min(900px,calc(100vw - 24px))}
 .pt .rm{opacity:0}.pt tr:hover .rm,.pt tr:focus-within .rm,.pt .rm:focus-visible{opacity:1}
 @media (hover:none){.ins,.pt .rm{opacity:1}}
 .pt-l.vbadl{font-weight:700}
+.pt-h{font-size:11px;font-weight:700;fill:#1F1B52}
+@media (min-width:1180px){.polewrap.sb.both{grid-template-columns:minmax(0,1fr) 480px}}
+@media (min-width:1300px){.polewrap.sb.both{grid-template-columns:minmax(0,1fr) 520px}}
 .pt tr.vbad td{background:color-mix(in srgb,var(--tag) 9%,#fff)}
 .pt tr.vbad td:first-child{box-shadow:inset 3px 0 0 var(--tag)}
 .vn{color:var(--tag);font-size:12px;margin-top:3px;white-space:normal}
@@ -223,6 +226,21 @@ dialog{overflow:auto}#help{width:min(900px,calc(100vw - 24px))}
 .pt tr.vinc td{background:color-mix(in srgb,#C2570A 10%,#fff)}
 .vi{color:#A54A08;font-size:12px;margin-top:3px;white-space:normal}.vi:empty{display:none}
 .incbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0;padding:10px 12px;border:1px solid #C2570A;border-radius:6px;background:color-mix(in srgb,#C2570A 8%,#fff);font-size:13px}
+.fbtn{position:relative;width:42px;padding:0;display:grid;place-items:center;align-self:stretch}
+.fbtn svg{width:16px;height:16px}
+.fdot{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--tag);color:#fff;font:600 11px/18px inherit;font-family:inherit;font-style:normal;text-align:center;padding:0 4px}
+.fpanel{border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0;background:#fff}
+.fpanel[hidden]{display:none}
+.frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.frow select,.frow input.fv{padding:7px 9px;border:1px solid var(--line);border-radius:5px;font:inherit;background:#fff;color:var(--ink);min-width:0}
+.frow .fnov{flex:1 1 160px}.frow input.fv{flex:1 1 160px}.frow input.fv.bad{border-color:var(--tag)}
+.frow .sq{margin:0;width:180px}
+.fj0{display:inline-block;width:64px;font-size:13px;color:var(--mute)}
+.fj{width:64px}
+.fnote{font-size:12.5px;color:var(--mute);margin:2px 0}
+.pwarn{display:inline-grid;place-items:center;margin-right:2px;color:#C2570A;vertical-align:middle}.pwarn svg{width:20px;height:20px}
+.ovl{display:flex;align-items:center;gap:7px;margin-left:auto;font-weight:500;cursor:pointer;color:var(--mute)}
+.ovl input{width:18px;height:18px;accent-color:var(--accent)}
 .vsum{font-size:13px;margin:8px 0 2px;color:var(--mute)}.vsum .bad{color:var(--tag)}.vsum .good{color:var(--ok)}
 .pt-d{font-size:10px;font-weight:600;fill:#4A4D63}
 :root{--aw:min(400px,100vw)}
@@ -329,6 +347,7 @@ header h1{padding-left:14px;border-left:2px solid var(--line)}
 <dialog id="rdlg"></dialog>
 <dialog id="kdlg"></dialog>
 <dialog id="zdlg" class="zdlg" aria-label="Enlarged pole diagram"></dialog>
+<datalist id="cabsug"><option value="Comm Arm 24&quot;"></option><option value="Comm Arm 36&quot;"></option></datalist>
 <div class="app">
   <ol class="flow" id="rail" aria-label="Workflow steps"></ol>
   <main class="card" id="main"></main>
@@ -337,7 +356,7 @@ header h1{padding-left:14px;border-left:2px solid var(--line)}
 <script>
 const STEPS=[
  {t:"Configuration",s:"Apply standards"},
- {t:"Upload KOE",s:"Katapult Output Excel"},
+ {t:"Input Pole Data",s:"Upload Katapult Report"},
  {t:"Export CSVs",s:"Inputs for O-Calc"},
  {t:"Upload O-Calc PDFs",s:"One PDF per pole"},
  {t:"Final Excel",s:"Review and export"}
@@ -360,7 +379,7 @@ const SEED=()=>[
  {id:"c-nwe",name:"NW Electric Standards",desc:"Clearance on pole, midspan clearance, and Q & R values.",rules:NWE_RULES()}
 ];
 const KEY="koe-workbench-v2";
-const def=()=>({step:1,seen:1,work:null,cfg:null,cfgs:SEED(),seeded:SEED().map(x=>x.id),koe:null,files:[],loadLog:[],activity:[],poles:[],skipped:0,pdfs:[],savedAt:null});
+const def=()=>({step:1,seen:1,work:null,cfg:null,cfgs:SEED(),seeded:SEED().map(x=>x.id),koe:null,files:[],loadLog:[],activity:[],filters:[],poles:[],skipped:0,pdfs:[],savedAt:null});
 let S=load();S.seen=Math.max(S.seen||1,S.step||1);
 function addSeeds(s){const sd=new Set(s.seeded||[]);
  const o=s.cfgs.find(c=>c.id==="c-nwe");
@@ -538,6 +557,7 @@ function b1(){
   ac.firstChild.onclick=edit;mark();
  }
 }
+let fconds=[{join:"and",f:"name",op:"contains",v:""}],fopen=false;
 let pq="",psort="name",pmode="cur",openPole=null,undoP=[],rowUndo={},koeBusy=false,pendSave=false,pt=null,clrT=null;
 const natKey=n=>n.replace(/\d+/g,m=>m.padStart(6,"0")).toLowerCase();
 const cleanTx=v=>String(v==null?"":v).replace(/\s+/g," ").trim();
@@ -550,8 +570,9 @@ function parseH(t){return parseLen(String(t||"").replace(/'\s*-\s*/,"' "))}
 function parseFtIn(t){const x=String(t==null?"":t).replace(/[‘’′]/g,"'").replace(/[“”″]/g,'"').trim();if(!x||!/['"]/.test(x))return null;const v=parseH(x);return v==null||v<0?null:v}
 function fmtFt(n){n=Math.round(n*10)/10;const f=Math.floor(n/12),r=+(n-f*12).toFixed(1);return f+"'-"+r+'"'}
 function migratePoles(s){
- (s.poles||[]).forEach(p=>{if(p.result===undefined)p.result=p.done?"pass":null;p.done=!!p.result;(p.rows||[]).forEach(r=>{if(r.prop){const v=parseFtIn(r.prop);r.prop=v==null?"":fmtFt(v)}})});
+ (s.poles||[]).forEach(p=>{if(p.override===undefined)p.override=!!(p.vlock&&p.result==="pass");delete p.vlock;if(p.result===undefined)p.result=p.done?"pass":null;p.done=!!p.result;(p.rows||[]).forEach(r=>{if(r.prop){const v=parseFtIn(r.prop);r.prop=v==null?"":fmtFt(v)}})});
  if(!Array.isArray(s.files))s.files=[];
+ if(!Array.isArray(s.filters))s.filters=[];
  if(!s.files.length&&s.koe&&(s.poles||[]).length)s.files=[{name:s.koe.name,size:s.koe.size,modified:null,loadedAt:null,mode:"overwrite",poles:s.poles.length,skipped:s.skipped||0,ignored:0}];
  if(!Array.isArray(s.loadLog))s.loadLog=[];
  if(!Array.isArray(s.activity))s.activity=[];
@@ -627,7 +648,7 @@ const poleItems=()=>{
  const rank=o=>p=>o[p.result||"none"];
  const rk={unrev:rank({none:0,fail:1,pass:2}),fail:rank({fail:0,none:1,pass:2}),pass:rank({pass:0,none:1,fail:2})};
  const cmp={name:byName,nameDesc:(x,y)=>byName(y,x),unrev:(x,y)=>rk.unrev(x)-rk.unrev(y)||byName(x,y),fail:(x,y)=>rk.fail(x)-rk.fail(y)||byName(x,y),pass:(x,y)=>rk.pass(x)-rk.pass(y)||byName(x,y),cabMost:(x,y)=>y.rows.length-x.rows.length||byName(x,y),cabLeast:(x,y)=>x.rows.length-y.rows.length||byName(x,y)}[psort]||byName;
- return S.poles.filter(p=>!q||key(p.name).includes(q)).sort(cmp);
+ return S.poles.filter(p=>(!q||key(p.name).includes(q))&&filterOK(p)).sort(cmp);
 };
 const CARET=()=>IC+'<path d="M6 9l6 6 6-6"/></svg>'.replace('<svg','<svg class="r"');
 function v2(){
@@ -637,17 +658,18 @@ function v2(){
  <input type="file" id="koefile" accept=".xlsx,.xlsm,.xls">
  <div class="total" id="koeprog" hidden><span id="kpt"></span><div class="bar"><i id="kpb" style="width:0%"></i></div><b id="kpp">0%</b></div>
  <p class="err" id="koeerr"></p>
- ${loaded?`<div class="kfiles">${S.files.map((f,i)=>`<div class="file kf"><div class="kfi"><b>${esc(f.name)}</b><span class="tag ok">Loaded</span><span>${fmt(f.size)}</span></div><div class="kbody"><div class="kfd"><span><b>File path:</b> not available. The browser shares only the file name, not the folder.</span>${f.modified?`<span><b>Last modified:</b> ${esc(fmtDT(f.modified,true))}</span>`:""}${f.loadedAt?`<span><b>Loaded:</b> ${esc(fmtDT(f.loadedAt,true))} (${f.mode==="append"?"appended":"overwrite"})</span>`:""}<span><b>Result:</b> ${f.poles} pole${f.poles===1?"":"s"} created${f.skipped?", "+f.skipped+" sheet"+(f.skipped===1?"":"s")+" skipped":""}${f.ignored?", "+f.ignored+" row"+(f.ignored===1?"":"s")+" ignored":""}</span></div>${i===0?`<button class="btn" id="exlog">${DL}Export load log</button>`:""}</div></div>`).join("")}</div>
+ ${loaded?`<div class="kfiles">${S.files.map((f,i)=>`<div class="file kf"><div class="kfi"><b>${esc(f.name)}</b><span class="tag ok">Loaded</span><span>${fmt(f.size)}</span></div><div class="kbody"><div class="kfd">${f.modified?`<span><b>Last modified:</b> ${esc(fmtDT(f.modified,true))}</span>`:""}${f.loadedAt?`<span><b>Loaded:</b> ${esc(fmtDT(f.loadedAt,true))} (${f.mode==="append"?"appended":"overwrite"})</span>`:""}<span><b>Result:</b> ${f.poles} pole${f.poles===1?"":"s"} created${f.skipped?", "+f.skipped+" sheet"+(f.skipped===1?"":"s")+" skipped":""}${f.ignored?", "+f.ignored+" row"+(f.ignored===1?"":"s")+" ignored":""}</span></div>${i===0?`<button class="btn" id="exlog">${DL}Export load log</button>`:""}</div></div>`).join("")}</div>
   <div class="total"><span id="ptxt"></span><div class="bar"><i id="pbar" style="width:0%"></i></div><b id="ppct"></b></div>
- <div class="ptools"><input id="pq" class="sq" type="search" placeholder="Search poles" value="${esc(pq)}" aria-label="Search poles"><select id="psort" aria-label="Sort poles">${SORTS.map(([k,t])=>`<option value="${k}" ${k===psort?"selected":""}>Sort: ${t}</option>`).join("")}</select><div class="menu" id="mpass"><button class="btn mbtn" aria-haspopup="menu" aria-expanded="false"><span class="ml">Mark all</span>${CARET()}</button><div class="mlist" role="menu"><button role="menuitem" data-m="pass"></button><button role="menuitem" data-m="fail"></button></div></div><div class="menu" id="mclr"><button class="btn mbtn" aria-haspopup="menu" aria-expanded="false"><span class="ml">Clear reviews</span>${CARET()}</button><div class="mlist" role="menu"><button role="menuitem" data-c="pass"></button><button role="menuitem" data-c="fail"></button><button role="menuitem" data-c="all"></button></div></div></div>
+ <div class="ptools"><input id="pq" class="sq" type="search" placeholder="Search poles" value="${esc(pq)}" aria-label="Search poles"><select id="psort" aria-label="Sort poles">${SORTS.map(([k,t])=>`<option value="${k}" ${k===psort?"selected":""}>Sort: ${t}</option>`).join("")}</select><div class="menu" id="mpass"><button class="btn mbtn" aria-haspopup="menu" aria-expanded="false"><span class="ml">Mark all</span>${CARET()}</button><div class="mlist" role="menu"><button role="menuitem" data-m="pass"></button><button role="menuitem" data-m="fail"></button></div></div><div class="menu" id="mclr"><button class="btn mbtn" aria-haspopup="menu" aria-expanded="false"><span class="ml">Clear reviews</span>${CARET()}</button><div class="mlist" role="menu"><button role="menuitem" data-c="pass"></button><button role="menuitem" data-c="fail"></button><button role="menuitem" data-c="all"></button></div></div><button class="btn fbtn" id="fbtn" aria-expanded="${fopen}" aria-controls="fpanel" title="Filter poles" aria-label="Filter poles">${IC}<path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z"/></svg><i class="fdot" id="fdot" hidden></i></button></div>
+ <div class="fpanel" id="fpanel" ${fopen?"":"hidden"}></div>
  <p class="err" id="bmsg" role="status"></p>
  <div class="polewrap"><div id="plist"></div><aside class="pside" id="pview" aria-live="polite"></aside></div>`:""}${nav()}`;
 }
 function updHead(){
  if(!$("#ptxt"))return;
- const n=S.poles.length,ps=S.poles.filter(p=>p.result==="pass").length,fl=S.poles.filter(p=>p.result==="fail").length,d=ps+fl,pct=n?Math.round(d/n*100):0,v=poleItems().length,f=!!pq.trim();
+ const n=S.poles.length,ps=S.poles.filter(p=>p.result==="pass").length,fl=S.poles.filter(p=>p.result==="fail").length,d=ps+fl,pct=n?Math.round(d/n*100):0,v=poleItems().length,f=!!pq.trim()||filterOn();
  $("#ptxt").textContent=d+" of "+n+" poles reviewed · "+ps+" passed · "+fl+" failed";$("#pbar").style.width=pct+"%";$("#ppct").textContent=pct+"%";
- const vis=poleItems(),un=vis.filter(q=>!q.result).length,np=vis.filter(q=>q.result==="pass").length,nf=vis.filter(q=>q.result==="fail").length;
+ const vis=poleItems(),un=vis.filter(q=>!q.result).length,np=vis.filter(q=>q.result==="pass").length,nf=vis.filter(q=>q.result==="fail"&&!locked(q)).length;
  const set=(sel,t,dis)=>{const e=$(sel);if(!e)return;if(!e.dataset.arm)e.textContent=t;e.disabled=!!dis};
  set('[data-m="pass"]',f?"Mark "+un+" shown passed":"Mark all passed",!un);set('[data-m="fail"]',f?"Mark "+un+" shown failed":"Mark all failed",!un);
  set('[data-c="pass"]',"Clear "+(f?np+" shown ":"")+"passed",!np);set('[data-c="fail"]',"Clear "+(f?nf+" shown ":"")+"failed",!nf);set('[data-c="all"]',f?"Clear "+(np+nf)+" shown reviews":"Clear all reviews",!(np+nf));
@@ -658,6 +680,7 @@ const PCOL={supply:"#1F1B52",comm:"#0B7285",light:"#C2570A",xfmr:"#7A3FB0",guy:"
 const PNAME={supply:"Power",comm:"Communication",light:"Street light",xfmr:"Transformer",guy:"Guy / brace",riser:"Riser",top:"Pole top",other:"Other"};
 function poleCat(c){
  const t=String(c||"").toLowerCase();
+ if(/comm\s*arm/.test(t))return"comm";
  if(t.includes("pole top"))return"top";
  if(/guy|brace|guying/.test(t))return"guy";
  if(t.includes("transformer")||t.includes("capacitor"))return"xfmr";
@@ -669,9 +692,57 @@ function poleCat(c){
 }
 const SEGS=[["cur","Current"],["prop","Proposed"],["both","Both"]];
 function flipHtml(big){
- return `<div class="flip"><div class="seg" role="group" aria-label="Diagram view">${SEGS.map(([k,t])=>`<button type="button" data-pm="${k}" aria-pressed="${pmode===k}">${t}</button>`).join("")}</div>${big?"":`<button type="button" class="ib zoombtn" title="Enlarge diagram" aria-label="Enlarge diagram">${IC}<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg></button>`}</div>${pmode!=="cur"?'<p class="pvn" style="margin:0 0 6px">Blank proposed values use the current value.'+(pmode==="both"?" Gray dashed marks show where changed rows are now.":"")+"</p>":""}`;
+ return `<div class="flip"><div class="seg" role="group" aria-label="Diagram view">${SEGS.map(([k,t])=>`<button type="button" data-pm="${k}" aria-pressed="${pmode===k}">${t}</button>`).join("")}</div>${big?"":`<button type="button" class="ib zoombtn" title="Enlarge diagram" aria-label="Enlarge diagram">${IC}<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg></button>`}</div>${pmode!=="cur"?'<p class="pvn" style="margin:0 0 6px">Blank proposed values use the current value.'+(pmode==="both"?" Current is on the left and Proposed on the right.":"")+"</p>":""}`;
+}
+function bothView(p,big){
+ const C=[],P=[];let skipped=0;
+ p.rows.forEach((r,j)=>{
+  const cur=parseFtIn(r.cur),pr=r.prop?parseFtIn(r.prop):null,pv=pr!=null?pr:cur;
+  if(pv==null){skipped++;return}
+  const cat=poleCat(r.c);
+  if(cur!=null)C.push({j,r,v:cur,cat});
+  P.push({j,r,v:pv,cat,chg:pr!=null&&pr!==cur});
+ });
+ if(!P.length)return flipHtml(big)+'<p class="saved" style="text-align:left">This pole has no heights to draw.</p>';
+ const maxH=Math.max(...C.concat(P).map(i=>i.v)),ppf=Math.min(13,540/(maxH/12+3)),W=740,G=22,T=20,H=Math.round((maxH/12+3)*ppf)+G+T+12;
+ const y=h=>H-G-h/12*ppf,RX=372,top5=Math.ceil(maxH/12/5)*5;
+ let g=`<text x="${290}" y="12" text-anchor="middle" class="pt-h">Current</text><text x="${454}" y="12" text-anchor="middle" class="pt-h">Proposed</text><line x1="14" x2="${W-6}" y1="${y(0)}" y2="${y(0)}" stroke="#8A8DA3" stroke-width="2"/><text x="${W-8}" y="${y(0)+14}" text-anchor="end" class="pt-s">Ground</text><line x1="${RX}" x2="${RX}" y1="${y(0)}" y2="${y(top5*12)}" stroke="#B9BBCB"/>`;
+ for(let f=5;f<=top5;f+=5)g+=`<line x1="${RX-6}" x2="${RX+6}" y1="${y(f*12)}" y2="${y(f*12)}" stroke="#B9BBCB"/><text x="${RX}" y="${y(f*12)-3}" text-anchor="middle" class="pt-s">${f}'</text>`;
+ const vset=new Set((p.viol||[]).flatMap(v=>v.rows)),legCats=new Set();let anyBad=false;
+ const side=(items,dir,isP)=>{
+  if(!items.length)return"";
+  const PX=dir<0?290:454,DX=dir<0?312:432,LX=dir<0?240:506,poleTop=(items.find(i=>i.cat==="top")||{v:Math.max(...items.map(i=>i.v))}).v;let o="",gk=0;
+  const hs=[...new Set(items.filter(i=>i.cat!=="guy").map(i=>Math.round(i.v*10)/10))].sort((a,b)=>b-a),ds=hs.map((a,k)=>({a,b:k<hs.length-1?hs[k+1]:0})).filter(d=>d.a>d.b);
+  ds.forEach(d=>{o+=`<line x1="${DX}" x2="${DX}" y1="${y(d.a)}" y2="${y(d.b)}" stroke="#6B6F80"/><line x1="${DX-3}" x2="${DX+3}" y1="${y(d.a)}" y2="${y(d.a)}" stroke="#6B6F80"/><line x1="${DX-3}" x2="${DX+3}" y1="${y(d.b)}" y2="${y(d.b)}" stroke="#6B6F80"/>`;d.ly=(y(d.a)+y(d.b))/2});
+  let pv=-1e9;ds.forEach(d=>{d.ly=Math.max(d.ly,pv+11);pv=d.ly});
+  ds.forEach(d=>{o+=`<text x="${DX+(dir<0?5:-5)}" y="${d.ly+3.5}" text-anchor="${dir<0?"start":"end"}" class="pt-d">${fmtFt(d.a-d.b)}</text>`});
+  o+=`<rect x="${PX-6}" y="${y(poleTop)}" width="12" height="${y(0)-y(poleTop)}" rx="2" fill="#CDB98F" stroke="#8C7648"/><path d="M${PX-8} ${y(poleTop)} L${PX} ${y(poleTop)-9} L${PX+8} ${y(poleTop)} Z" fill="${PCOL.top}"/>`;
+  const xf=items.filter(i=>i.cat==="xfmr");
+  if(xf.length>1){const a=Math.max(...xf.map(i=>i.v)),b=Math.min(...xf.map(i=>i.v));o+=`<rect x="${dir>0?PX+6:PX-32}" y="${y(a)}" width="26" height="${Math.max(6,y(b)-y(a))}" rx="3" fill="${PCOL.xfmr}" fill-opacity=".16" stroke="${PCOL.xfmr}" stroke-dasharray="3 2"/>`}
+  const lab=[];
+  items.forEach(i=>{
+   legCats.add(i.cat);
+   const col=PCOL[i.cat],py=y(i.v),dash=i.chg?"5 3":"",len=i.cat==="supply"?40:i.cat==="comm"?34:26,gx=PX+dir*(32+(gk++%6)*10);
+   const sh=i.cat==="guy"?`<line class="arm" x1="${PX}" y1="${py}" x2="${gx}" y2="${y(0)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="${dash||"6 3"}" opacity=".7"/>`
+    :i.cat==="top"?"":`<line class="arm" x1="${PX+dir*6}" y1="${py}" x2="${PX+dir*len}" y2="${py}" stroke="${col}" stroke-width="3" stroke-linecap="round" ${dash?`stroke-dasharray="${dash}"`:""}/>`;
+   lab.push({i,y:py,end:PX+dir*(i.cat==="guy"?20:i.cat==="top"?10:len+4),sh,col});
+  });
+  lab.sort((a,b)=>a.y-b.y);
+  let prev=-1e9;lab.forEach(l=>{l.ly=Math.max(l.y,prev+13);prev=l.ly});
+  let lim=H-G-2;for(let k=lab.length-1;k>=0;k--){if(lab[k].ly>lim)lab[k].ly=lim;lim=lab[k].ly-13}
+  lab.forEach(l=>{
+   const i=l.i,t=fmtFt(i.v)+" - "+(i.r.c||"(unlabeled)"),bad=isP&&vset.has(i.j);if(bad)anyBad=true;
+   o+=`<g class="pg" data-j="${i.j}">${l.sh}<polyline points="${l.end},${l.y} ${LX+(dir<0?8:-8)},${l.ly}" fill="none" stroke="${l.col}" stroke-opacity=".5"/><text x="${LX+(dir<0?4:-4)}" y="${l.ly+3.5}" text-anchor="${dir<0?"end":"start"}" class="pt-l${bad?" vbadl":""}" fill="${bad?"#C62828":l.col}">${esc(t)}</text></g>`;
+  });
+  return o;
+ };
+ g+=side(C,-1,false)+side(P,1,true);
+ const leg=[...legCats].filter(c=>c!=="top").map(c=>`<span><i style="background:${PCOL[c]}"></i>${PNAME[c]}</span>`).join("")+(P.some(i=>i.chg)?'<span><i class="dash"></i>Proposed change</span>':"")+(anyBad?'<span><i style="background:#C62828"></i>Clearance failure</span>':"");
+ const notes=skipped?`<p class="pvn">${skipped} row${skipped===1?"":"s"} without a height ${skipped===1?"is":"are"} not drawn.</p>`:"";
+ return`${flipHtml(big)}<svg class="pvs" viewBox="0 0 ${W} ${H}" role="img" aria-label="Drawing of pole ${esc(p.name)}, current and proposed side by side">${g}</svg><div class="pvl">${leg}</div>${notes}<p class="pvn">Schematic. Heights are to scale. Dimensions beside each pole are the gaps between attachments, and the lowest one to the ground.</p>`;
 }
 function poleView(p,big){
+ if(pmode==="both")return bothView(p,big);
  const it=[],gh=[];let skipped=0;
  p.rows.forEach((r,j)=>{
   const cur=parseFtIn(r.cur),pr=r.prop?parseFtIn(r.prop):null,useP=pmode!=="cur"&&pr!=null,v=useP?pr:cur;
@@ -718,7 +789,7 @@ function poleView(p,big){
 function showPole(id){
  const v=$("#pview");if(!v)return;
  const p=id?findPole(id):null,w=v.parentNode;
- w.classList.toggle("sb",!!p);
+ w.classList.toggle("sb",!!p);w.classList.toggle("both",pmode==="both");
  v.innerHTML=p?`<div class="pvh"><b>${esc(p.name)}</b><span>${p.rows.length} cable${p.rows.length===1?"":"s"}${p.result==="pass"?" · Passed":p.result==="fail"?" · Failed":""}</span></div>${poleView(p)}`:"";
 }
 function refreshView(id,j){
@@ -735,40 +806,63 @@ document.addEventListener("click",e=>{
  pmode=t.dataset.pm;if(openPole){refreshView(openPole);if($("#zdlg").open)zoomRender()}
 });
 function poleBody(p){
- const rows=p.rows.map((r,j)=>`<tr data-j="${j}" class="${vRowNote(p,j)?"vbad":""}${incShow[p.id]&&rowMsg(r)?" vinc":""}"><td><button type="button" class="ins" data-ins="${j}" title="Insert row here" aria-label="Insert row above">${PLUS}</button>${j===p.rows.length-1?`<button type="button" class="ins bot" data-ins="${j+1}" title="Insert row here" aria-label="Insert row below">${PLUS}</button>`:""}${r.added?`<input class="cc" data-f="c" value="${esc(r.c)}" placeholder="Cable name" aria-label="Cable name">`:r.c?esc(r.c):'<span class="un">(unlabeled)</span>'}<div class="vn">${vRowNote(p,j)}</div><div class="vi">${incShow[p.id]?rowMsg(r):""}</div></td><td class="cm">${r.added?`<input class="cc" data-f="cur" value="${esc(r.cur)}" placeholder="e.g. 20'-6&quot;" aria-label="Current measurement"><div class="ferr"></div>`:esc(r.cur)||"—"}</td><td><input class="pv" value="${esc(r.prop)}" placeholder="e.g. 35'-0&quot;" aria-label="Proposed measurement for ${esc(r.c||"this row")}"><div class="ferr"></div></td><td class="ra"><button type="button" class="ib rm" data-xj title="Remove row" aria-label="Remove row">${XI}</button></td></tr>`).join("");
+ const rows=p.rows.map((r,j)=>`<tr data-j="${j}" class="${vRowNote(p,j)?"vbad":""}${incShow[p.id]&&rowMsg(r)?" vinc":""}"><td><button type="button" class="ins" data-ins="${j}" title="Insert row here" aria-label="Insert row above">${PLUS}</button>${j===p.rows.length-1?`<button type="button" class="ins bot" data-ins="${j+1}" title="Insert row here" aria-label="Insert row below">${PLUS}</button>`:""}${r.added?`<input class="cc" data-f="c" list="cabsug" value="${esc(r.c)}" placeholder="Cable name" aria-label="Cable name">`:r.c?esc(r.c):'<span class="un">(unlabeled)</span>'}<div class="vn">${vRowNote(p,j)}</div><div class="vi">${incShow[p.id]?rowMsg(r):""}</div></td><td class="cm">${r.added?`<input class="cc" data-f="cur" value="${esc(r.cur)}" placeholder="e.g. 20'-6&quot;" aria-label="Current measurement"><div class="ferr"></div>`:esc(r.cur)||"—"}</td><td><input class="pv" value="${esc(r.prop)}" placeholder="e.g. 35'-0&quot;" aria-label="Proposed measurement for ${esc(r.c||"this row")}"><div class="ferr"></div></td><td class="ra"><button type="button" class="ib rm" data-xj title="Remove row" aria-label="Remove row">${XI}</button></td></tr>`).join("");
  const ru=(rowUndo[p.id]||[]).slice(-1)[0];
- return `<div class="pvin">${poleView(p)}</div>${vsumHtml(p)}<div class="incslot">${incBar(p)}</div>${ru?`<div class="undo" role="status"><span>Row removed.</span><button class="btn" data-ru>Undo</button></div>`:""}
+ return `<div class="pvin">${poleView(p)}</div>${vsumHtml(p)}<div class="incslot">${incBar(p)}</div><div class="ovslot">${ovBar(p)}</div>${ru?`<div class="undo" role="status"><span>Row removed.</span><button class="btn" data-ru>Undo</button></div>`:""}
  <div class="tw"><table class="pt"><thead><tr><th>Cable</th><th>Current Measurement</th><th>Proposed Measurement</th><th class="ra"></th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="un" style="padding:12px 10px 12px 40px"><button type="button" class="ins" style="opacity:1;top:10px" data-ins="0" title="Add row" aria-label="Add row">${PLUS}</button>No rows. Click the plus to add one.</td></tr>'}</tbody></table></div>
-  <div class="rvw"><b>Review result:</b><label><input type="checkbox" class="rv" data-r="pass" ${p.result==="pass"?"checked":""}> Passed</label><label><input type="checkbox" class="rv" data-r="fail" ${p.result==="fail"?"checked":""}> Failed</label></div>`;
+  <div class="rvw"><b>Review result:</b><label><input type="checkbox" class="rv" data-r="pass" ${p.result==="pass"?"checked":""}> Passed</label><label><input type="checkbox" class="rv" data-r="fail" ${p.result==="fail"?"checked":""}> Failed</label><label class="ovl" title="Exempts this pole from the clearance checks so it can be passed even if a check fails. Untick it and the clearance rules apply again."><input type="checkbox" class="ov" ${p.override?"checked":""}> Manual override</label></div>`;
 }
 function flushSave(){if(pt){clearTimeout(pt);pt=null}if(pendSave){pendSave=false;save()}}
 /* ---- clearance validation (see clearance-validation-logic.txt) ---- */
 function vCat(c){
  const t=String(c||"").toLowerCase(),i=t.indexOf(" – "),co=i<0?"":t.slice(0,i),ty=i<0?t:t.slice(i+3),nwe=co.startsWith("north west");
+ if(/comm\s*arm/.test(t))return"commarm";
  if(ty.includes("pole top"))return"top";
  if(/guy|brace|guying/.test(ty))return nwe?"pguy":"cguy";
  if(ty.includes("transformer"))return ty.includes("bottom_of_equipment")?"xbot":ty.includes("bottom_bolt")?"xbolt":"xtop";
  if(ty.includes("capacitor"))return"cap";
  if(ty.includes("street"))return ty.includes("drip")?"sldrip":"sl";
  if(ty.includes("riser"))return nwe?"priser":"criser";
- if(ty.includes("drip"))return"pdrip";
+ if(ty.includes("drip"))return nwe?(ty==="drip_loop"?"rdrip":"sdrip"):"cdrip";
  if(nwe)return"power";
  return co?"comm":"other";
 }
 const vlow=a=>a.reduce((x,y)=>y.h<x.h?y:x),vhigh=a=>a.reduce((x,y)=>y.h>x.h?y:x);
-const vTop=(lo,req,g)=>{const A=g[lo]||[],B=g.comm||[];if(!A.length||!B.length)return{s:"na"};const a=vlow(A),b=vhigh(B),got=a.h-b.h;return got>=req?{s:"pass"}:{s:"fail",v:[{got,rows:[a.j,b.j]}]}};
+const armLen=c=>{const m=String(c||"").match(/(\d+)/);return m?+m[1]:null};
+const vTop=(A,req,g)=>{const B=g.comm||[];if(!A.length||!B.length)return{s:"na"};const a=vlow(A),b=vhigh(B),got=a.h-b.h;return got>=req?{s:"pass"}:{s:"fail",v:[{got,rows:[a.j,b.j]}]}};
+const vNear=(A,B,req)=>{
+ if(!A.length||!B.length)return{s:"na"};const v=[];let ran=false;
+ A.forEach(a=>{const b=B.reduce((x,y)=>Math.abs(y.h-a.h)<Math.abs(x.h-a.h)?y:x);if(!(a.chg||b.chg))return;ran=true;const got=Math.abs(a.h-b.h);if(got<req)v.push({got,rows:[a.j,b.j]})});
+ return!ran?{s:"na"}:v.length?{s:"fail",v}:{s:"pass"};
+};
 const VCHK={
- "low power to top communication":(g,r)=>vTop("power",r,g),
- "streetlight to top communication":(g,r)=>vTop("sl",r,g),
- "street light drip loop to top communication":(g,r)=>vTop("sldrip",r,g),
- "transformer bottom to top communication":(g,r)=>vTop("xbot",r,g),
- "power down guy to top communication":(g,r)=>vTop("pguy",r,g),
+ "low power to top communication":(g,r)=>vTop(g.pw,r,g),
+ "streetlight to top communication":(g,r)=>vTop(g.sl||[],r,g),
+ "street light drip loop to top communication":(g,r)=>vTop(g.sldrip||[],r,g),
+ "transformer bottom to top communication":(g,r)=>vTop(g.xbot||[],r,g),
+ "power down guy to top communication":(g,r)=>vTop(g.pguy||[],r,g),
  "comm cable to comm cable":(g,r)=>{
   const c=g.comm||[];if(c.length<2)return{s:"na"};const v=[];
   for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++){const hi=c[i].h>=c[j].h?c[i]:c[j],lo=hi===c[i]?c[j]:c[i],got=hi.h-lo.h;if(got<r)v.push({got,rows:[hi.j,lo.j]})}
   return v.length?{s:"fail",v}:{s:"pass"};
+ },
+ "bolt to bolt":(g,r)=>{
+  const a=g.comm||[];if(a.length<2)return{s:"na"};const ps=[];
+  for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){const d=Math.abs(a[i].h-a[j].h);if(d<r)ps.push({d,a:a[i],b:a[j]})}
+  if(!ps.length)return{s:"pass"};
+  ps.sort((x,y)=>x.d-y.d);
+  return{s:"fail",v:[{got:ps[0].d,rows:[...new Set(ps.flatMap(x=>[x.a.j,x.b.j]))],pair:[ps[0].a.j,ps[0].b.j],n:ps.length}]};
+ },
+ "power riser to riser drip loop when raising":(g,r)=>vNear(g.priser||[],g.rdrip||[],r),
+ "secondary cable to drip loop when raising":(g,r)=>vNear(g.sec||[],g.dr,r),
+ "secondary to riser when raising":(g,r)=>vNear(g.sec||[],g.ris,r),
+ "proposed communication to proposed riser":(g,r)=>{
+  const A=g.comm||[],B=g.ris;if(!A.length||!B.length)return{s:"na"};const v=[];let ran=false;
+  A.forEach(a=>B.forEach(b=>{if(!(a.chg||b.chg))return;ran=true;const got=Math.abs(a.h-b.h);if(got<r)v.push({got,rows:[a.j,b.j]})}));
+  return!ran?{s:"na"}:v.length?{s:"fail",v}:{s:"pass"};
  }
 };
+const vArmCheck=(L,g,r)=>{const arms=(g.commarm||[]).filter(a=>a.len===L);if(!arms.length||!g.pw.length)return{s:"na"};const a=vlow(g.pw),b=vhigh(arms.concat(g.comm||[])),got=a.h-b.h;return got>=r?{s:"pass"}:{s:"fail",v:[{got,rows:[a.j,b.j]}]}};
 function vctx(){
  const w=ensureWork();if(!w)return null;let o;try{o=JSON.parse(w.rules)}catch(e){return null}
  const c=o&&o.clearances;if(!c||!Array.isArray(c.onPole)||!c.onPole.length)return null;
@@ -776,61 +870,99 @@ function vctx(){
  return{name:w.name,rules:c.onPole.map(r=>[norm(r.name),r.name,Number(r.inches)]).filter(r=>isFinite(r[2])),extra:(c.midspan||[]).length+(c.qr||[]).length};
 }
 const vIn=n=>{n=Math.round(n*10)/10;return n+'"'};
+function vGroups(p){
+ const g={};
+ p.rows.forEach((r,j)=>{
+  const c=parseFtIn(r.cur),pr=r.prop?parseFtIn(r.prop):null,h=pr!=null?pr:c;if(h==null)return;
+  const it={j,h,chg:pr!=null&&pr!==c},k=vCat(r.c);
+  (g[k]=g[k]||[]).push(it);
+  if(k==="power"&&/ – secondary$/i.test(r.c))(g.sec=g.sec||[]).push(it);
+  if(k!=="top"&&k!=="commarm")(g._at=g._at||[]).push(it);
+  if(k==="commarm"){const L=armLen(r.c);it.len=L||36;it.unk=!L}
+ });
+ g.pw=[].concat(g.power||[],g.sdrip||[],g.rdrip||[]);
+ g.dr=[].concat(g.sdrip||[],g.rdrip||[]);
+ g.ris=[].concat(g.priser||[],g.criser||[]);
+ return g;
+}
 function validatePole(p,ctx){
  if(ctx===undefined)ctx=vctx();
- p.viol=[];p.vstat=null;
+ p.viol=[];p.vstat=null;p.armUnk=0;
  if(ctx){
-  const g={};
-  p.rows.forEach((r,j)=>{const h=r.prop&&parseFtIn(r.prop)!=null?parseFtIn(r.prop):parseFtIn(r.cur);if(h==null)return;const k=vCat(r.c);(g[k]=g[k]||[]).push({j,h})});
+  const g=vGroups(p),nm=j=>p.rows[j].c||"(unlabeled)";
+  p.armUnk=(g.commarm||[]).filter(a=>a.unk).length;
+  const armLens=new Set(ctx.rules.map(r=>(r[0].match(/^lowest power to (\d+) comm arm$/)||[])[1]).filter(Boolean).map(Number));
+  const armOn=(g.commarm||[]).some(a=>a.len&&armLens.has(a.len));p.armAs36=armLens.has(36);
   const st={pass:0,fail:0,na:0,nochk:ctx.extra};
   ctx.rules.forEach(([key,name,req])=>{
-   const f=VCHK[key];if(!f){st.nochk++;return}
-   const o=f(g,req);
-   if(o.s==="fail"){st.fail++;o.v.forEach(v=>p.viol.push({rule:name,req,got:v.got,rows:v.rows,text:name+": "+(p.rows[v.rows[0]].c||"(unlabeled)")+" to "+(p.rows[v.rows[1]].c||"(unlabeled)")+" is "+vIn(v.got)+", needs "+vIn(req)}))}
-   else st[o.s]++;
+   const am=key.match(/^lowest power to (\d+) comm arm$/);
+   let o;
+   if(am)o=vArmCheck(+am[1],g,req);
+   else{
+    const f=VCHK[key];if(!f){st.nochk++;return}
+    if(key==="low power to top communication"&&armOn){st.na++;return}
+    o=f(g,req);
+   }
+   if(o.s==="fail"){
+    st.fail++;
+    o.v.forEach(v=>{
+     const text=v.n?name+": "+v.n+" pair"+(v.n===1?"":"s")+" of communication cables closer than "+vIn(req)+" (closest: "+nm(v.pair[0])+" and "+nm(v.pair[1])+", "+vIn(v.got)+")":name+": "+nm(v.rows[0])+" to "+nm(v.rows[1])+" is "+vIn(v.got)+", needs "+vIn(req);
+     p.viol.push({rule:name,req,got:v.got,rows:v.rows,text,rowText:v.n?name+": closer than "+vIn(req)+" to another communication cable":text});
+    });
+   }else st[o.s]++;
   });
   p.vstat=st;
  }
- if(!p.vlock){
-  if(p.viol.length&&!p.result){p.result="fail";p.done=true;p.auto=true}
-  else if(!p.viol.length&&p.auto){p.result=null;p.done=false;p.auto=false}
+ if(!p.override){
+  if(p.viol.length){if(p.result!=="fail"){p.result="fail";p.done=true;p.auto=true}}
+  else if(p.auto){p.result=null;p.done=false;p.auto=false}
  }
 }
+const locked=q=>!q.override&&q.viol&&q.viol.length>0;
 function validateAll(){const c=vctx();S.poles.forEach(p=>validatePole(p,c));return c}
 function vsumHtml(p){
  const st=p.vstat;if(!st)return'<div class="vsum">Clearance checks: not run. The selected Standard has no clearance rules.</div>';
  const a=[];
- if(st.fail)a.push(`<b class="bad">${st.fail} clearance rule${st.fail===1?"":"s"} failed</b>`);
+ if(st.fail)a.push(`<b class="bad">${st.fail} clearance rule${st.fail===1?"":"s"} failed${p.override?" (manual override on)":""}</b>`);
  else if(st.pass)a.push(`<b class="good">All ${st.pass} clearance check${st.pass===1?"":"s"} passed</b>`);
  else a.push("No clearance rule applies to this pole");
+ if(p.armUnk)a.push(`<span>Comm arm length not set${p.armAs36?': checked as 36"':""}. Name it Comm Arm 24" or Comm Arm 36" to set it.</span>`);
  const nc=st.na+st.nochk;
- if(nc)a.push(`<span title="Not checked: rules for midspan, anchors, comm arm length and Q &amp; R need data a KOE does not have. Some rules do not apply to the cables on this pole.">${nc} not checked</span>`);
+ if(nc)a.push(`<span title="Not checked: rules for midspan, anchors and Q &amp; R need data a KOE does not have, and some rules do not apply to the cables on this pole.">${nc} not checked</span>`);
  return`<div class="vsum">${a.join(" · ")}</div>`;
 }
 const incShow={};
 const rowMsg=r=>{const m=[];if(!cleanTx(r.c))m.push("a cable name");if(!cleanTx(r.cur)&&!cleanTx(r.prop))m.push("a Current or Proposed value");return m.length?"Needs "+m.join(" and "):""};
 const incIdx=p=>p.rows.map((r,j)=>rowMsg(r)?j:-1).filter(j=>j>=0);
 function incBar(p){const n=incIdx(p).length;if(!incShow[p.id]||!n)return"";return`<div class="incbar" role="alert"><span>${n} incomplete row${n===1?"":"s"}. Each row needs a cable name and a Current or Proposed value. Complete or remove ${n===1?"it":"them"} before marking this pole Passed or Failed.</span><button type="button" class="btn" data-rminc>Remove incomplete row${n===1?"":"s"}</button></div>`}
-const vRowNote=(p,j)=>p.viol.filter(v=>v.rows.includes(j)).map(v=>esc(v.text)).join("<br>");
+const ovShow={};
+function ovBar(p){const n=p.viol?p.viol.length:0;if(!ovShow[p.id]||p.override||!n)return"";return`<div class="incbar" role="alert"><span>This pole fails ${p.vstat?p.vstat.fail:n} clearance rule${(p.vstat?p.vstat.fail:n)===1?"":"s"}, so it stays Failed. Fix the red rows, or tick <b>Manual override</b> to change its result.</span></div>`}
+const vRowNote=(p,j)=>p.viol.filter(v=>v.rows.includes(j)).map(v=>esc(v.rowText||v.text)).join("<br>");
 function syncPole(id){
  const p=findPole(id);if(!p)return;
  validatePole(p);
  const item=document.querySelector('.pole[data-id="'+CSS.escape(id)+'"]');if(!item)return;
  item.classList.toggle("pass",p.result==="pass");item.classList.toggle("fail",p.result==="fail");
- item.querySelector(".pdone").innerHTML=chipHtml(p.result,p.auto);
+ item.querySelector(".pdone").innerHTML=chipFor(p);
  const b=item.querySelector(".accb");
  if(b&&b.dataset.r){
   const vs=b.querySelector(".vsum");if(vs)vs.outerHTML=vsumHtml(p);
   b.querySelectorAll("tr[data-j]").forEach(tr=>{const j=+tr.dataset.j,n=vRowNote(p,j);tr.classList.toggle("vbad",!!n);const e=tr.querySelector(".vn");if(e)e.innerHTML=n;const r=p.rows[j],m=incShow[id]&&r?rowMsg(r):"";tr.classList.toggle("vinc",!!m);const vi=tr.querySelector(".vi");if(vi)vi.textContent=m});
   if(incShow[id]&&!incIdx(p).length)incShow[id]=false;
+  if(ovShow[id]&&(p.override||!p.viol.length))ovShow[id]=false;
+  const os=b.querySelector(".ovslot");if(os)os.innerHTML=ovBar(p);
+  const ovc=b.querySelector(".ov");if(ovc)ovc.checked=!!p.override;
   const sl=b.querySelector(".incslot");if(sl){sl.innerHTML=incBar(p);const rb=sl.querySelector("[data-rminc]");if(rb)rb.onclick=b._rminc}
   b.querySelectorAll(".rv").forEach(o=>{o.checked=o.dataset.r===p.result});
  }
  pendSave=true;clearTimeout(pt);pt=setTimeout(flushSave,400);
  updHead();
 }
-const chipHtml=(r,auto)=>r==="pass"?CHK+" Passed":r==="fail"?XI+" Failed"+(auto?" \u00b7 Clearance":""):"";
-function setResult(p,v){p.result=v;p.done=!!v;p.auto=false;p.vlock=true}
+const warnOn=p=>p.result==="pass"&&!!p.override&&!!p.viol&&p.viol.length>0;
+const chipFor=p=>warnOn(p)?`<span class="pwarn" title="Passed with manual override: ${p.vstat?p.vstat.fail:p.viol.length} clearance rule(s) fail" aria-label="Warning: passed with manual override">${IC}<path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18h.01"/></svg></span> Passed \u00b7 Override`:chipHtml(p.result,p.auto,false);
+const chipHtml=(r,auto,ov)=>r==="pass"?CHK+" Passed"+(ov?" \u00b7 Override":""):r==="fail"?XI+" Failed"+(auto?" \u00b7 Clearance":""):"";
+function resetReview(p){p.result=null;p.done=false;p.auto=false;p.override=false}
+function setResult(p,v){p.result=v;p.done=!!v;p.auto=false}
 function bindFt(el,set,id,j){
  const er=el.parentNode.querySelector(".ferr"),clr=()=>{el.classList.remove("bad");if(er)er.textContent=""};
  el.onfocus=()=>hlRow(j,true);
@@ -850,30 +982,32 @@ function bindFt(el,set,id,j){
 }
 function bindBody(b,id,item,d){
  const p=findPole(id);
- const rminc=()=>{incIdx(p).reverse().forEach(j=>{(rowUndo[id]=rowUndo[id]||[]).push({row:p.rows[j],idx:j});p.rows.splice(j,1)});incShow[id]=false;flushSave();save();again()};b._rminc=rminc;
+ const rminc=()=>{incIdx(p).reverse().forEach(j=>{(rowUndo[id]=rowUndo[id]||[]).push({row:p.rows[j],idx:j});p.rows.splice(j,1)});incShow[id]=false;resetReview(p);flushSave();save();again()};b._rminc=rminc;
  const again=()=>{validatePole(p);b.innerHTML=poleBody(p);bindBody(b,id,item,d);item.querySelector(".pm").textContent=p.rows.length+" cable"+(p.rows.length===1?"":"s");syncPole(id);showPole(id)};
  b.querySelectorAll("tr[data-j]").forEach(tr=>{
   const j=+tr.dataset.j,row=p.rows[j];
   tr.onmouseenter=()=>hlRow(j,true);tr.onmouseleave=()=>{if(!tr.contains(document.activeElement))hlRow(j,false)};
-  tr.querySelector("[data-xj]").onclick=()=>{(rowUndo[id]=rowUndo[id]||[]).push({row,idx:j});p.rows.splice(j,1);flushSave();save();again()};
-  bindFt(tr.querySelector("input.pv"),v=>{row.prop=v},id,j);
+  tr.querySelector("[data-xj]").onclick=()=>{(rowUndo[id]=rowUndo[id]||[]).push({row,idx:j});p.rows.splice(j,1);resetReview(p);flushSave();save();again()};
+  bindFt(tr.querySelector("input.pv"),v=>{if(row.prop!==v){row.prop=v;resetReview(p)}},id,j);
   tr.querySelectorAll("input.cc").forEach(el=>{
-   if(el.dataset.f==="cur")bindFt(el,v=>{row.cur=v},id,j);
-   else{el.oninput=()=>{row.c=el.value;pendSave=true;clearTimeout(pt);pt=setTimeout(flushSave,400);syncPole(id);refreshView(id,j)};el.onchange=flushSave;el.onfocus=()=>hlRow(j,true);el.onblur=()=>hlRow(j,false)}
+   if(el.dataset.f==="cur")bindFt(el,v=>{if(row.cur!==v){row.cur=v;resetReview(p)}},id,j);
+   else{el.oninput=()=>{if(row.c!==el.value){row.c=el.value;resetReview(p)}pendSave=true;clearTimeout(pt);pt=setTimeout(flushSave,400);syncPole(id);refreshView(id,j)};el.onchange=flushSave;el.onfocus=()=>hlRow(j,true);el.onblur=()=>hlRow(j,false)}
   });
  });
- b.querySelectorAll("[data-ins]").forEach(x=>x.onclick=()=>{const k=+x.dataset.ins;p.rows.splice(k,0,{c:"",cur:"",prop:"",added:true});flushSave();save();again();const f=b.querySelector('tr[data-j="'+k+'"] input.cc');if(f)f.focus()});
+ b.querySelectorAll("[data-ins]").forEach(x=>x.onclick=()=>{const k=+x.dataset.ins;p.rows.splice(k,0,{c:"",cur:"",prop:"",added:true});resetReview(p);flushSave();save();again();const f=b.querySelector('tr[data-j="'+k+'"] input.cc');if(f)f.focus()});
  const ru=b.querySelector("[data-ru]");
- if(ru)ru.onclick=()=>{const u=rowUndo[id].pop();p.rows.splice(Math.min(u.idx,p.rows.length),0,u.row);save();again()};
+ if(ru)ru.onclick=()=>{const u=rowUndo[id].pop();p.rows.splice(Math.min(u.idx,p.rows.length),0,u.row);resetReview(p);save();again()};
  const rb0=b.querySelector("[data-rminc]");if(rb0)rb0.onclick=rminc;
+ const ovc=b.querySelector(".ov");if(ovc)ovc.onchange=()=>{p.override=ovc.checked;if(p.override)ovShow[id]=false;validatePole(p);flushSave();save();syncPole(id);showPole(id)};
  b.querySelectorAll(".rv").forEach(cb=>cb.onchange=()=>{
   if(cb.checked&&incIdx(p).length){cb.checked=false;incShow[id]=true;again();const bar=b.querySelector(".incbar");if(bar)bar.scrollIntoView({block:"nearest"});return}
+  if(!p.override&&p.viol.length&&(!cb.checked||cb.dataset.r==="pass")){ovShow[id]=true;again();return}
   setResult(p,cb.checked?cb.dataset.r:null);
   b.querySelectorAll(".rv").forEach(o=>{o.checked=o.dataset.r===p.result});
   flushSave();save();
   item.classList.toggle("pass",p.result==="pass");item.classList.toggle("fail",p.result==="fail");
-  item.querySelector(".pdone").innerHTML=chipHtml(p.result);
-  if(p.result){openPole=null;d.open=false;showPole(null)}else showPole(id);
+  item.querySelector(".pdone").innerHTML=chipFor(p);
+  showPole(id);
   updHead();
  });
 }
@@ -881,7 +1015,7 @@ function drawPoles(){
  const el=$("#plist");if(!el)return;
  const vis=poleItems(),u=undoP[undoP.length-1];
  el.innerHTML=(u?`<div class="undo" role="status"><span>Deleted “${esc(u.p.name)}”.</span><button class="btn" id="pundo">Undo</button></div>`:"")+
- `<div class="acc">${vis.length?vis.map(p=>`<div class="item pole ${p.result||""}" data-id="${esc(p.id)}"><details name="pole" ${openPole===p.id?"open":""}><summary><span class="pn">${esc(p.name)}</span><span class="pm">${p.rows.length} cable${p.rows.length===1?"":"s"}</span><span class="pdone">${chipHtml(p.result,p.auto)}</span></summary><div class="accb"></div></details><button class="del" data-dp="${esc(p.id)}" title="Delete pole" aria-label="Delete ${esc(p.name)}">${TRASH}</button></div>`).join(""):`<p class="saved" style="text-align:left">${S.poles.length?"No poles match your search.":"No poles to show."}</p>`}</div>`;
+ `<div class="acc">${vis.length?vis.map(p=>`<div class="item pole ${p.result||""}" data-id="${esc(p.id)}"><details name="pole" ${openPole===p.id?"open":""}><summary><span class="pn">${esc(p.name)}</span><span class="pm">${p.rows.length} cable${p.rows.length===1?"":"s"}</span><span class="pdone">${chipFor(p)}</span></summary><div class="accb"></div></details><button class="del" data-dp="${esc(p.id)}" title="Delete pole" aria-label="Delete ${esc(p.name)}">${TRASH}</button></div>`).join(""):`<p class="saved" style="text-align:left">${S.poles.length?"No poles match your search.":"No poles to show."}</p>`}</div>`;
  el.querySelectorAll(".pole").forEach(item=>{
   const d=item.querySelector("details"),id=item.dataset.id,b=d.querySelector(".accb");
   const fill=()=>{if(b.dataset.r)return;b.dataset.r=1;b.innerHTML=poleBody(findPole(id));bindBody(b,id,item,d)};
@@ -897,6 +1031,83 @@ function drawPoles(){
  const ub=$("#pundo");
  if(ub)ub.onclick=()=>{const u=undoP.pop();S.poles.splice(Math.min(u.i,S.poles.length),0,u.p);logAct("Pole restored",u.p.name);save();drawPoles();updHead()};
 }
+/* ---- pole filter ---- */
+const lc=x=>String(x==null?"":x).toLowerCase().trim();
+const WARNS=["Passed with override","Clearance failed","Incomplete rows","Comm arm length not set","None"];
+const warnList=p=>{const w=[];if(warnOn(p))w.push(WARNS[0]);if(p.viol&&p.viol.length)w.push(WARNS[1]);if(incIdx(p).length)w.push(WARNS[2]);if(p.armUnk)w.push(WARNS[3]);return w.length?w:["None"]};
+const FIELDS={
+ name:{t:"Pole name",k:"text",get:p=>[p.name]},
+ cables:{t:"Cables",k:"num",get:p=>[p.rows.length]},
+ result:{t:"Review result",k:"enum",opts:["Passed","Failed","Not reviewed"],get:p=>[p.result==="pass"?"Passed":p.result==="fail"?"Failed":"Not reviewed"]},
+ warn:{t:"Warning",k:"enum",opts:WARNS,get:warnList},
+ rule:{t:"Failed rule",k:"text",get:p=>[...new Set((p.viol||[]).map(v=>v.rule))]},
+ nfail:{t:"Failed rules (count)",k:"num",get:p=>[p.vstat?p.vstat.fail:0]},
+ cable:{t:"Cable name",k:"text",get:p=>p.rows.map(r=>r.c||"")},
+ ovr:{t:"Manual override",k:"enum",opts:["Yes","No"],get:p=>[p.override?"Yes":"No"]},
+ nprop:{t:"Rows with a Proposed value",k:"num",get:p=>[p.rows.filter(r=>cleanTx(r.prop)).length]}
+};
+const OPS={contains:"Contains",ncontains:"Does not contain",starts:"Starts with",nstarts:"Not starts with",ends:"Ends with",nends:"Not ends with",eq:"Equal to",neq:"Not equal to",oneof:"One of",noneof:"Not one of",gt:"Greater than",gte:"Greater than or equal to",lt:"Less than",lte:"Less than or equal to",empty:"Is empty",nempty:"Is not empty"};
+const KOPS={text:["contains","ncontains","starts","nstarts","ends","nends","eq","neq","oneof","noneof","empty","nempty"],enum:["eq","neq","oneof","noneof","empty","nempty"],num:["eq","neq","gt","gte","lt","lte","oneof","noneof","empty","nempty"]};
+const NOVAL=o=>o==="empty"||o==="nempty";
+const NEGOP={ncontains:"contains",nstarts:"starts",nends:"ends",neq:"eq",noneof:"oneof"};
+const listOf=v=>String(v).split(",").map(x=>x.trim()).filter(Boolean);
+function condValid(c){
+ const F=FIELDS[c.f];if(!F||!KOPS[F.k].includes(c.op))return false;
+ if(NOVAL(c.op))return true;
+ const v=String(c.v==null?"":c.v).trim();if(!v)return false;
+ if(F.k==="num")return listOf(v).every(x=>isFinite(Number(x)));
+ return true;
+}
+function condOK(p,c){
+ const F=FIELDS[c.f],neg=NEGOP[c.op],op=neg||c.op,vals=F.get(p),raw=String(c.v).trim();
+ if(NOVAL(c.op)){const emp=vals.every(x=>!String(x==null?"":x).trim());return c.op==="empty"?emp:!emp}
+ const one=x=>{
+  const a=lc(x);
+  if(F.k==="num"){const n=Number(x),r=Number(raw);return op==="eq"?n===r:op==="gt"?n>r:op==="gte"?n>=r:op==="lt"?n<r:op==="lte"?n<=r:op==="oneof"?listOf(raw).some(y=>Number(y)===n):false}
+  const b=lc(raw);
+  return op==="contains"?a.includes(b):op==="starts"?a.startsWith(b):op==="ends"?a.endsWith(b):op==="eq"?a===b:op==="oneof"?listOf(raw).some(y=>lc(y)===a):false;
+ };
+ const hit=vals.some(one);
+ return neg?!hit:hit;
+}
+const fActive=()=>fconds.filter(condValid);
+const filterOn=()=>fActive().length>0;
+function filterOK(p){
+ const cs=fActive();if(!cs.length)return true;
+ const groups=[];cs.forEach((c,i)=>{if(i===0||c.join==="or")groups.push([c]);else groups[groups.length-1].push(c)});
+ return groups.some(g=>g.every(c=>condOK(p,c)));
+}
+function fCount(){const t=$("#fcount");if(t){const n=poleItems().length;t.textContent="Showing "+n+" of "+S.poles.length+" poles"}const d=$("#fdot");if(d){d.hidden=!filterOn();d.textContent=fActive().length}}
+function fApply(){drawPoles();updHead();fCount()}
+function renderFilter(){
+ const el=$("#fpanel");if(!el)return;
+ const sel=$("#fsel")?$("#fsel").value:"";
+ const fo=(F,i,c)=>NOVAL(c.op)?'<span class="fv fnov"></span>':(F.k==="enum"&&!/oneof/.test(c.op))
+  ?`<select class="fv" aria-label="Value"><option value="">Select…</option>${F.opts.map(o=>`<option ${lc(o)===lc(c.v)?"selected":""}>${esc(o)}</option>`).join("")}</select>`
+  :`<input class="fv ${c.v&&!condValid(c)?"bad":""}" value="${esc(c.v)}" placeholder="${/oneof/.test(c.op)?"value1, value2":F.k==="num"?"number":"value"}" list="fdl${i}" aria-label="Value">${F.k==="enum"?`<datalist id="fdl${i}">${F.opts.map(o=>`<option value="${esc(o)}"></option>`).join("")}</datalist>`:""}`;
+ el.innerHTML=`<div class="frow fsaved"><label>Saved filters <select id="fsel"><option value="">Select…</option>${S.filters.map((f,i)=>`<option value="${i}">${esc(f.name)}</option>`).join("")}</select></label><button type="button" class="ib rm" id="fdel" title="Delete saved filter" aria-label="Delete saved filter" ${S.filters.length?"":"disabled"}>${TRASH}</button><span class="sp"></span><input id="fname" class="sq" placeholder="Name this filter" aria-label="Filter name"><button type="button" class="btn" id="fsave">Save filter</button></div>
+ ${fconds.map((c,i)=>{const F=FIELDS[c.f];return`<div class="frow" data-i="${i}">${i?`<select class="fj" aria-label="And / Or"><option value="and" ${c.join==="and"?"selected":""}>And</option><option value="or" ${c.join==="or"?"selected":""}>Or</option></select>`:'<span class="fj0">Where</span>'}<select class="ff" aria-label="Field">${Object.entries(FIELDS).map(([k,f])=>`<option value="${k}" ${k===c.f?"selected":""}>${f.t}</option>`).join("")}</select><select class="fo" aria-label="Operator">${KOPS[F.k].map(o=>`<option value="${o}" ${o===c.op?"selected":""}>${OPS[o]}</option>`).join("")}</select>${fo(F,i,c)}<button type="button" class="ib rm" data-frm title="Remove condition" aria-label="Remove condition">${XI}</button></div>`}).join("")}
+ <div class="frow"><button type="button" class="btn" id="fadd">${PLUS}Add condition</button><button type="button" class="btn" id="fclr">Clear filter</button><span class="sp"></span><span class="fnote" id="fcount"></span></div>
+ <p class="fnote">And is applied before Or. Conditions with an empty value are ignored (except Is empty and Is not empty, which need no value). Text is not case sensitive. A pole with several cables or warnings matches if any of them matches (for the negative operators, if none of them matches).</p>`;
+ if(sel&&$("#fsel"))$("#fsel").value=sel;
+ const n=el;
+ el.querySelectorAll(".frow[data-i]").forEach(r=>{
+  const i=+r.dataset.i,c=fconds[i];
+  const j=r.querySelector(".fj");if(j)j.onchange=()=>{c.join=j.value;fApply()};
+  r.querySelector(".ff").onchange=e=>{c.f=e.target.value;const F=FIELDS[c.f];if(!KOPS[F.k].includes(c.op))c.op=KOPS[F.k][0];c.v="";renderFilter();fApply()};
+  r.querySelector(".fo").onchange=e=>{c.op=e.target.value;c.v=NOVAL(c.op)?"":c.v;if(FIELDS[c.f].k==="enum"&&!/oneof/.test(c.op)&&!FIELDS[c.f].opts.some(o=>lc(o)===lc(c.v)))c.v="";renderFilter();fApply()};
+  const v=r.querySelector(".fv");
+  if(v.classList.contains("fnov")){}else if(v.tagName==="SELECT")v.onchange=()=>{c.v=v.value;fApply()};
+  else v.oninput=()=>{c.v=v.value;v.classList.toggle("bad",!!c.v&&!condValid(c));fApply()};
+  r.querySelector("[data-frm]").onclick=()=>{fconds.splice(i,1);if(!fconds.length)fconds.push({join:"and",f:"name",op:"contains",v:""});renderFilter();fApply()};
+ });
+ $("#fadd").onclick=()=>{fconds.push({join:"and",f:"name",op:"contains",v:""});renderFilter();const r=el.querySelectorAll(".frow[data-i] .fv");if(r.length)r[r.length-1].focus()};
+ $("#fclr").onclick=()=>{fconds=[{join:"and",f:"name",op:"contains",v:""}];renderFilter();fApply()};
+ $("#fsel").onchange=e=>{const f=S.filters[+e.target.value];if(!f)return;fconds=f.conds.map(c=>Object.assign({},c));$("#fname").value="";renderFilter();$("#fsel").value=e.target.value;fApply()};
+ $("#fsave").onclick=()=>{const nm=$("#fname").value.trim();if(!nm){$("#fname").focus();return}const cs=fconds.filter(condValid).map(c=>Object.assign({},c));if(!cs.length){$("#fcount").textContent="Add a condition with a value before saving.";return}const i=S.filters.findIndex(f=>lc(f.name)===lc(nm));if(i>=0)S.filters[i]={name:nm,conds:cs};else S.filters.push({name:nm,conds:cs});save();renderFilter();$("#fsel").value=String(i>=0?i:S.filters.length-1);$("#fcount").textContent="Saved “"+nm+"”.";};
+ const fd=$("#fdel");fd.onclick=()=>{const k=$("#fsel").value;if(k==="")return;twoStep(fd,()=>{S.filters.splice(+k,1);save();renderFilter()},"Click again")};
+ fCount();
+}
 function b2(){
  $("#koefile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)loadKoe(f)};
  if(!S.koe)return;
@@ -904,11 +1115,13 @@ function b2(){
  $("#exlog").onclick=()=>{saveFile("koe-load-log.txt","Stake Sheet Workbench - KOE load log\n"+"=".repeat(38)+"\n\n"+S.loadLog.join("\n"),"text/plain");logAct("Load log exported","koe-load-log.txt")};
  $("#pq").oninput=e=>{pq=e.target.value;drawPoles();updHead()};
  $("#psort").onchange=e=>{psort=e.target.value;drawPoles()};
+ renderFilter();
+ $("#fbtn").onclick=()=>{fopen=!fopen;$("#fpanel").hidden=!fopen;$("#fbtn").setAttribute("aria-expanded",String(fopen))};
  document.querySelectorAll(".menu").forEach(m=>{const bt=m.querySelector(".mbtn");bt.onclick=e=>{e.stopPropagation();const o=!m.classList.contains("open");closeMenus();if(o){m.classList.add("open");bt.setAttribute("aria-expanded","true")}}});
- document.querySelectorAll("[data-m]").forEach(x=>x.onclick=()=>{const sk=[];poleItems().forEach(q=>{if(q.result)return;if(incIdx(q).length){sk.push(q.name);return}setResult(q,x.dataset.m)});$("#bmsg").textContent=sk.length?sk.length+" pole"+(sk.length===1?"":"s")+" skipped because of incomplete rows (each row needs a cable name and a Current or Proposed value): "+sk.slice(0,6).join(", ")+(sk.length>6?" and "+(sk.length-6)+" more":"")+".":"";openPole=null;closeMenus();save();drawPoles();updHead()});
+ document.querySelectorAll("[data-m]").forEach(x=>x.onclick=()=>{const sk=[];poleItems().forEach(q=>{if(q.result)return;if(incIdx(q).length){sk.push(q.name);return}setResult(q,x.dataset.m)});$("#bmsg").textContent=sk.length?sk.length+" pole"+(sk.length===1?"":"s")+" skipped because of incomplete rows (each row needs a cable name and a Current or Proposed value): "+sk.slice(0,6).join(", ")+(sk.length>6?" and "+(sk.length-6)+" more":"")+".":"";closeMenus();save();drawPoles();updHead()});
  document.querySelectorAll("[data-c]").forEach(x=>x.onclick=e=>{
   if(!x.dataset.arm){e.stopPropagation();x.dataset.arm=1;x.classList.add("arm");x.textContent="Click again to clear";clearTimeout(clrT);clrT=setTimeout(()=>{delete x.dataset.arm;x.classList.remove("arm");updHead()},4000);return}
-  const c=x.dataset.c;poleItems().forEach(q=>{if(c==="all"||q.result===c)setResult(q,null)});delete x.dataset.arm;x.classList.remove("arm");closeMenus();save();drawPoles();updHead();
+  const c=x.dataset.c;poleItems().forEach(q=>{if(locked(q))return;if(c==="all"||q.result===c)setResult(q,null)});delete x.dataset.arm;x.classList.remove("arm");closeMenus();save();drawPoles();updHead();
  });
  drawPoles();updHead();
 }
@@ -1020,7 +1233,7 @@ function startOver(btn){
 function armReset(b,orig){
  b.classList.add("armed");b.textContent="Click again to confirm start over";
  const t=setTimeout(()=>{b.classList.remove("armed");b.innerHTML=orig;b.onclick=()=>startOver(b)},6000);
- b.onclick=()=>{clearTimeout(t);S=Object.assign(def(),{cfgs:S.cfgs});save();drawAct();render()};
+ b.onclick=()=>{clearTimeout(t);S=Object.assign(def(),{cfgs:S.cfgs,filters:S.filters});save();drawAct();render()};
 }
 function twoStep(b,fn,label){if(b.dataset.arm){fn();return}const t=b.innerHTML;b.dataset.arm=1;b.textContent=label||"Click again to confirm";setTimeout(()=>{delete b.dataset.arm;b.innerHTML=t},4000)}
 async function saveFile(name,text,type){
@@ -1210,7 +1423,7 @@ function drawPrompt(w,c,ch){
   };
  }
 }
-const HTABS=[["gen","General","#1F1B52"],["set","Settings","#0B6E8A"],["s1","Configuration","#2F7D4F"],["s2","Upload KOE","#8C6D00"],["s3","Export CSVs","#6B3FA0"],["s4","Upload O-Calc PDFs","#B0306A"],["s5","Final Excel","#0F5FA8"],["lim","Limitations","#5A5C7C"],["tip","Tips","#C2571A"],["fix","Known problems","#BE1E2D"]];
+const HTABS=[["gen","General","#1F1B52"],["set","Settings","#0B6E8A"],["s1","Configuration","#2F7D4F"],["s2","Input Pole Data","#8C6D00"],["s3","Export CSVs","#6B3FA0"],["s4","Upload O-Calc PDFs","#B0306A"],["s5","Final Excel","#0F5FA8"],["lim","Limitations","#5A5C7C"],["tip","Tips","#C2571A"],["fix","Known problems","#BE1E2D"]];
 const HELP={
 gen:`<h3>General</h3>
 <p>This tool turns a Katapult Output Excel (KOE) into CSV files for O-Calc, reads the PDF reports that O-Calc creates, and builds a final Excel file from both.</p>
@@ -1258,21 +1471,23 @@ s1:`<h3>Step 1. Configuration (choose a standard)</h3>
 <p><b>Changing a value:</b> the Name and Description are shown as a simple list, and the rules as tables of Standard and Value. The <b>Name cannot be changed</b>. To change any other value, including every length in the tables, move your mouse over it and click the small pencil icon. Type a length like <code>40"</code>, <code>5'</code> or <code>16' 6"</code>. Two round buttons then appear: the <b>green check</b> accepts your change, and the <b>red cross</b> cancels it and brings back the previous value. Changed values are marked “(modified)”. When you click <b>Next</b>, you are asked what to do:</p>
 <ul><li><b>Overwrite:</b> updates that standard in Settings.</li><li><b>Add as new standard:</b> asks for a new, unique name, saves it in Settings and selects it.</li><li><b>Cancel:</b> goes to the next step using your changes, but saves nothing in Settings.</li></ul>
 <div class="co"><p><b>Tip:</b> a length must be a real length like <code>40"</code>, and any <b>Other rules (JSON)</b> must be valid JSON, before you can continue.</p></div>`,
-s2:`<h3>Step 2. Upload KOE</h3>
+s2:`<h3>Step 2. Input Pole Data</h3>
 <p>Use the file button to select the file. Accepted types: <code>.xlsx</code>, <code>.xlsm</code>, <code>.xls</code>. The file stays in your browser and is not sent anywhere. Each sheet in the KOE is one pole. Sheets with no data are skipped. Inside a sheet, any row whose <b>Measured</b> column (column B) is empty is ignored.</p>
 <h4>After loading</h4>
 <ul><li>The file name, size, last modified time and load time are shown. The browser does not share the folder path, so only the name is available.</li><li><b>Load another file:</b> choose it with the file button. You can <b>Append</b> (add the new poles, renaming a duplicate like “SCID 1-2 (2)”) or <b>Overwrite</b> (replace everything).</li><li><b>Export load log</b> (under the file name) saves a .txt file listing each sheet: loaded with its cable count, skipped, or rows ignored with their Excel row numbers.</li></ul>
 <p class="ex"><b>Example:</b> <code>Route12_Katapult.xlsx</code></p>
 <h4>Reviewing poles</h4>
-<ul><li>Each pole is a row in a list. Click it to open it. Only one pole is open at a time.</li><li>The table has three columns: <b>Cable</b> (company and type), <b>Current Measurement</b> (from the KOE), and <b>Proposed Measurement</b>. Proposed accepts feet and inches only, like <code>35'-0"</code>. Anything else is not saved and the field turns red.</li><li>Every row needs a <b>cable name</b> and a <b>Current or Proposed value</b>. If you tick Passed or Failed while a row is incomplete, the result is not saved and the incomplete rows are flagged. Complete or remove them first. <b>Mark all passed/failed</b> skips poles with incomplete rows and lists them.</li><li><b>Add a row:</b> move your mouse over a row and click the round plus on its top or bottom edge. The new row can be typed in, and the drawing updates once it has a height.</li><li><b>Remove a row:</b> hover over it and click the round X at its end. An <b>Undo</b> bar brings it back.</li><li>A row with no company or type shows “(unlabeled)”.</li><li>When you finish a pole, tick <b>Review result: Passed</b> (pale green) or <b>Failed</b> (pale red). The pole closes. Click it again to reopen it, and untick the box to remove the result.</li><li><b>Next</b> is greyed out until every pole has a result, passed or failed.</li></ul>
+<ul><li>Each pole is a row in a list. Click it to open it. Only one pole is open at a time.</li><li>The table has three columns: <b>Cable</b> (company and type), <b>Current Measurement</b> (from the KOE), and <b>Proposed Measurement</b>. Proposed accepts feet and inches only, like <code>35'-0"</code>. Anything else is not saved and the field turns red.</li><li>Every row needs a <b>cable name</b> and a <b>Current or Proposed value</b>. If you tick Passed or Failed while a row is incomplete, the result is not saved and the incomplete rows are flagged. Complete or remove them first. <b>Mark all passed/failed</b> skips poles with incomplete rows and lists them.</li><li><b>Add a row:</b> move your mouse over a row and click the round plus on its top or bottom edge. The new row can be typed in, and the drawing updates once it has a height.</li><li><b>Remove a row:</b> hover over it and click the round X at its end. An <b>Undo</b> bar brings it back.</li><li>A row with no company or type shows “(unlabeled)”.</li><li>When you finish a pole, tick <b>Review result: Passed</b> (pale green) or <b>Failed</b> (pale red). The pole stays open. It closes only when you open another pole. Untick the box to remove the result.</li><li><b>Next</b> is greyed out until every pole has a result, passed or failed.</li></ul>
+<h4>Filter</h4>
+<ul><li>The funnel button next to Clear reviews opens the filter. Each condition has a <b>Field</b>, an <b>Operator</b> and a <b>Value</b>. Join conditions with <b>And</b> or <b>Or</b> (And is applied before Or). The list updates as you type, and a number on the funnel shows how many conditions are active.</li><li>Fields: Pole name, Cables, Review result, <b>Warning</b> (Passed with override, Clearance failed, Incomplete rows, Comm arm length not set, None), Failed rule, Failed rules (count), Cable name, Manual override, Rows with a Proposed value.</li><li>Operators depend on the field: Contains, Does not contain, Starts with, Not starts with, Ends with, Not ends with, Equal to, Not equal to, One of, Not one of (comma separated), Is empty, Is not empty (these two need no value), and for numbers Greater than, Greater than or equal to, Less than, Less than or equal to.</li><li><b>Save filter</b> stores the conditions under a name. Pick it from <b>Saved filters</b> to load it. Saved filters stay when you Start over. Mark all and Clear reviews act only on the poles the filter shows.</li></ul>
 <h4>Clearance checks</h4>
-<ul><li>When a file loads, every pole is checked against the Standard chosen in Step 1. A Standard with no clearance rules runs no checks.</li><li>A pole that breaks a rule is marked <b>Failed · Clearance</b> (pale red). The rows involved turn red with a note saying which rule and by how much, and their callouts on the drawing turn bold red.</li><li>The check uses the Proposed value when there is one, otherwise the Current value, and runs again after every edit, added or removed row. Strict: 39.9" fails a 40" rule. If an edit fixes every problem, the automatic Failed mark clears.</li><li>Once you tick Passed or Failed yourself, the tool no longer changes that pole's result, but the red rows still show.</li><li>Checked now: Low power, Streetlight, Street light drip loop, Transformer bottom and Power down guy to Top Communication, and Comm. Cable to Comm. Cable (every pair). Midspan, anchor, arm length, riser and Q &amp; R rules are shown as “not checked”.</li><li>The load log lists each failed pole and rule.</li></ul>
+<ul><li>When a file loads, every pole is checked against the Standard chosen in Step 1. A Standard with no clearance rules runs no checks.</li><li>A pole that breaks a rule is marked <b>Failed · Clearance</b> (pale red). The rows involved turn red with a note saying which rule and by how much, and their callouts on the drawing turn bold red.</li><li>The check uses the Proposed value when there is one, otherwise the Current value, and runs again after every edit, added or removed row. Strict: 39.9" fails a 40" rule. If an edit fixes every problem, the automatic Failed mark clears.</li><li>Changing any value on a pole (a Current or Proposed value, a cable name, or adding, removing or restoring a row) clears its Passed, Failed and Manual override boxes. The clearance checks then run again, and the pole is marked Failed if any rule fails.</li><li>A pole passed with Manual override while a rule still fails shows an orange warning triangle in its header instead of the Passed tick.</li><li><b>Manual override</b> (checkbox next to Passed and Failed) exempts a pole from the clearance rules. With it unticked, a pole that fails a rule stays Failed and cannot be passed or cleared. Tick it to pass such a pole anyway (it shows “Passed · Override” with an orange warning triangle in place of the tick). Untick it and the rules apply again at once.</li><li>Checked now: Low power (includes drip loops), Streetlight, Street light drip loop, Transformer bottom and Power down guy to Top Communication; Comm. Cable to Comm. Cable and Bolt to Bolt (every pair of communication cables); the Comm Arm rules; and the “when raising” rules (they run only when a row has a Proposed value that differs from its Current value, and blank Proposed values use the Current value). Midspan, anchor and Q &amp; R rules are shown as “not checked”.</li><li><b>Comm arms</b> are added by hand as a row. Name the row exactly <code>Comm Arm 24"</code> or <code>Comm Arm 36"</code> (the Cable field suggests both) and enter its height. Then “Lowest Power to 24" / 36" Comm Arm” is checked, and the plain Low power rule is replaced by it. A row named just “Comm Arm” (no length) is checked as a 36" arm, using the 36" value from the Standard, and a note says so.</li><li>The load log lists each failed pole and rule.</li></ul>
 <h4>Tools</h4>
 <ul><li><b>Search poles:</b> type part of a pole name. <b>Sort</b> orders the poles by name, review result or number of cables.</li><li><b>Mark all</b> is a menu: <b>Mark all passed</b> or <b>Mark all failed</b>. It changes only poles with no result yet. <b>Clear reviews</b> is a menu: <b>Clear passed</b>, <b>Clear failed</b> or <b>Clear all reviews</b>. Click the item twice to confirm. While a search is active, both menus act only on the poles shown.</li><li><b>Delete a pole:</b> move your mouse over it and click the round bin button at its top right corner, then click again to confirm. An <b>Undo</b> bar appears above the list.</li></ul>
 <h4>Activity log</h4>
 <ul><li>The vertical <b>Activity</b> tab at the right edge of the page opens a side panel with what you did and when: files loaded, poles deleted, steps changed and so on. Reviews and Settings changes are not recorded.</li><li>Search it or sort it (newest, oldest, action, step).</li></ul>
 <h4>Pole drawing</h4>
-<ul><li>When you open a pole, a side panel slides in on the right with a drawing of it, and the list gets narrower to make room. When no pole is open, the panel is hidden and the list uses the full width. On a narrow screen the drawing appears at the top of the open pole instead.</li><li>Dimensions on the left of the pole show the gap between each pair of attachments, and from the lowest one to the ground.</li><li>Each cable is a coloured arm at its height, with its measurement and name beside it, like <code>35'-0" - Company – Cable</code>. Colours: power, communication, street light, transformer, guy and other. The legend shows the ones on this pole.</li><li>When you type a <b>Proposed Measurement</b>, a dashed arm shows the new height and an arrow shows the move. Type it like <code>35'-0"</code> or <code>35' 6"</code>.</li><li>The <b>Current / Proposed / Both</b> buttons above the drawing choose which heights are drawn. In Proposed and Both, a blank proposed value uses the current one. <b>Both</b> draws the proposed heights in colour and shows where each changed row is now as a gray dashed mark.</li><li>The magnifier button next to the switch opens a large version of the drawing. The switch works there too.</li><li>Click into a row to make its arm stand out in the drawing.</li></ul>
+<ul><li>When you open a pole, a side panel slides in on the right with a drawing of it, and the list gets narrower to make room. When no pole is open, the panel is hidden and the list uses the full width. On a narrow screen the drawing appears at the top of the open pole instead.</li><li>Dimensions on the left of the pole show the gap between each pair of attachments, and from the lowest one to the ground.</li><li>Each cable is a coloured arm at its height, with its measurement and name beside it, like <code>35'-0" - Company – Cable</code>. Colours: power, communication, street light, transformer, guy and other. The legend shows the ones on this pole.</li><li>When you type a <b>Proposed Measurement</b>, a dashed arm shows the new height and an arrow shows the move. Type it like <code>35'-0"</code> or <code>35' 6"</code>.</li><li>The <b>Current / Proposed / Both</b> buttons above the drawing choose which heights are drawn. In Proposed and Both, a blank proposed value uses the current one. <b>Both</b> draws two poles side by side in one view, Current on the left and Proposed on the right, on the same height scale. The side panel gets wider for it.</li><li>The magnifier button next to the switch opens a large version of the drawing. The switch works there too.</li><li>Click into a row to make its arm stand out in the drawing.</li></ul>
 <div class="co"><p><b>Tip:</b> your reviews and proposed measurements are saved as you go, and survive a reload.</p></div>`,
 s3:`<h3>Step 3. Export CSVs</h3>
 <p>One CSV is made for each sheet in the KOE, using your chosen standard. You can export them one by one or all together as a ZIP. Then load them into O-Calc yourself and create the reports.</p>
