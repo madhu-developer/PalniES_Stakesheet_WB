@@ -440,7 +440,7 @@ body:has(.polewrap) header{padding-left:16px;padding-right:16px}
 .sbk .rdg{font-size:12px;font-weight:600;color:#5b5f78;margin:8px 0 2px}.sbk .rdg2{color:var(--mute);font-weight:400}
 .sbk table.pt td:first-child{padding-left:10px}
 .sbk .nrd{font-size:12.5px;color:var(--mute)}
-.tw table.pt{table-layout:fixed;width:100%}.tw table.pt th:nth-child(2),.tw table.pt th:nth-child(3){width:98px}.tw table.pt th:nth-child(4){width:44px}.tw table.pt input.pv{min-width:0}.tw table.pt td,.tw table.pt th{padding-left:6px;padding-right:6px}.tw table.pt td:first-child,.tw table.pt th:first-child{padding-left:34px;overflow-wrap:anywhere}.sbk table.pt td:first-child,.sbk table.pt th:first-child{padding-left:10px}.frow #fadd{margin-left:4px}
+.tw table.pt{table-layout:fixed;width:100%}.tw table.pt th:nth-child(2),.tw table.pt th:nth-child(3){width:98px}.sbk .tw table.pt th:nth-child(2){width:120px}.tw table.pt th:nth-child(4){width:44px}.tw table.pt input.pv{min-width:0}.tw table.pt td,.tw table.pt th{padding-left:6px;padding-right:6px}.tw table.pt td:first-child,.tw table.pt th:first-child{padding-left:34px;overflow-wrap:anywhere}.sbk table.pt td:first-child,.sbk table.pt th:first-child{padding-left:10px}.frow #fadd{margin-left:4px}
 .zmain .svs{max-height:calc(50vh - 90px);margin:0 auto}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -744,7 +744,7 @@ async function readKoe(file){
   poaList(r,40).forEach(x=>{if(!x.n||parseFtIn(x.h)==null){ignored++;L("Ignored","nodes",r.__row,r,scid+": a row was ignored ("+(x.n?x.n+": ":"")+"missing or unreadable height"+(x.h?' "'+x.h+'"':"")+")");return}rows.push({c:x.n,cur:x.h,prop:""})});
   if(rows.length<=(top?1:0)){skipped++;L("Skipped","nodes",r.__row,r,scid+": pole skipped, it has no cable heights");return}
   const nd=assignDrips(rows);drips+=nd;if(nd)L("Assumption","nodes",r.__row,r,scid+": "+nd+" drip loop"+(nd===1?"":"s")+" matched to the nearest attachment above (to be confirmed)");
-  let nm=scid,k=2;while(names.has(nm.toLowerCase()))nm=scid+" ("+k++ +")";names.add(nm.toLowerCase());
+  const base="SCID "+scid;let nm=base,k=2;while(names.has(nm.toLowerCase()))nm=base+" ("+k++ +")";names.add(nm.toLowerCase());
   const p={id:nm,name:nm,nid:cleanTx(r.node_id),rows,result:null,done:false,src:file.name,sp:[],guys:[],cls:cleanTx(r.pole_class),ht:cleanTx(r.pole_height)};
   poles.push(p);byNid.set(p.nid,p);
  });
@@ -1627,7 +1627,7 @@ function spanBlocks(p){
  const badRow=(cid,si,j)=>(p.viol||[]).filter(v=>v.mid===cid&&v.sec===si&&(v.mrows||[]).includes(j)).map(v=>esc(v.text)).join("<br>");
  const gsel=sp=>{if(!ctx||!ctx.mt.length)return"";const cur=spanGmin(sp,ctx);return`<label>Ground minimum <select class="spg" data-sid="${esc(sp.id)}">${ctx.mt.map(r=>`<option value="${esc(r[0])}" ${cur&&cur[0]===r[0]?"selected":""}>${esc(r[0])} (${fmtFt(r[1])})</option>`).join("")}</select></label>`};
  const blk=sp=>`<div class="spn" data-sid="${esc(sp.id)}"><div class="sph"><b>${esc(spLabel(p,sp))}</b>${sp.ct?`<span class="nrd">crosses ${esc(sp.ct)}</span>`:""}${gsel(sp)}<button type="button" class="ib rsetp" data-rss="${esc(sp.id)}" title="Reset all Proposed heights on this span" aria-label="Reset all Proposed heights on this span">${IC}<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button></div>
- ${sp.secs.map((sec,si)=>`<div class="rdg">Midspan reading ${si+1} <span class="rdg2">(${Math.round((p.nid===sp.a.id?sec.t:1-sec.t)*100)}% of the way from this pole)</span></div><div class="tw"><table class="pt spt2"><thead><tr><th>Cable</th><th>Existing Height</th><th>Proposed Height</th></tr></thead><tbody>${sec.rows.map((r,j)=>{const m=badRow(sp.id,si,j);return`<tr class="${m?"vbad":""}"><td>${esc(r.c)}<div class="vn">${m}</div></td><td class="cm">${esc(r.cur)||"—"}</td><td><input class="pv spv${r.sug?" sg":""}" data-sid="${esc(sp.id)}" data-si="${si}" data-j="${j}" value="${esc(r.prop)}" placeholder="e.g. 20'-6&quot;" aria-label="Proposed height for ${esc(r.c)}"></td></tr>`}).join("")}</tbody></table></div>`).join("")}</div>`;
+ ${sp.secs.map((sec,si)=>`<div class="rdg">Midspan reading ${si+1} <span class="rdg2">(${Math.round((p.nid===sp.a.id?sec.t:1-sec.t)*100)}% of the way from this pole)</span></div><div class="tw"><table class="pt spt2"><thead><tr><th>Cable</th><th>Existing Height</th></tr></thead><tbody>${sec.rows.map((r,j)=>{const m=badRow(sp.id,si,j);return`<tr class="${m?"vbad":""}"><td>${esc(r.c)}<div class="vn">${m}</div></td><td class="cm">${esc(r.cur)||"—"}</td></tr>`}).join("")}</tbody></table></div>`).join("")}</div>`;
  return`<div class="sbk"><h4>Midspan (${L.length} span${L.length===1?"":"s"} with readings)</h4>${L.map(blk).join("")}${none?`<p class="nrd">${none} more span${none===1?" has":"s have"} no midspan readings in this file.</p>`:""}</div>`;
 }
 const cabH=(pl,name,f)=>{if(!pl)return null;const r=pl.rows.find(x=>cleanTx(x.c).toLowerCase()===name.toLowerCase());if(!r)return null;const c=parseFtIn(r.cur),pr=r.prop?parseFtIn(r.prop):null;return f==="cur"?c:(pr!=null?pr:c)};
@@ -1668,11 +1668,13 @@ function spanView(p,sp,big){
   const cols=new Map();items.forEach(i=>{if(!cols.has(i.si))cols.set(i.si,[]);cols.get(i.si).push(i)});
   cols.forEach(arr=>{
    arr.forEach(i=>{i.x=X0+i.t*(X1-X0);i.py=y(i.h)});
-   arr.sort((a,b)=>a.py-b.py);let pv=-1e9;arr.forEach(i=>{i.ly=Math.max(i.py,pv+13);pv=i.ly});
-   let lim=H-G-2;for(let k=arr.length-1;k>=0;k--){if(arr[k].ly>lim)arr[k].ly=lim;lim=arr[k].ly-13}
+   arr.sort((a,b)=>a.py-b.py);let pv=-1e9;arr.forEach(i=>{i.ly=Math.max(i.py,pv+15);pv=i.ly});
+   let lim=H-G-2;for(let k=arr.length-1;k>=0;k--){if(arr[k].ly>lim)arr[k].ly=lim;lim=arr[k].ly-15}
+   const mid=arr.reduce((a,i)=>a+i.py,0)/arr.length,sh=Math.max(-Math.min(...arr.map(i=>i.ly-i.py)),0);
    arr.forEach(i=>{
     const bad=isBad(i.si,i.j),col=i.sug&&i.chg?SUGC:PCOL[i.cat],right=i.x<X1-150;
-    g+=`<g class="sg" data-si="${i.si}" data-j="${i.j}" data-f="${f}"><circle class="hd" cx="${i.x}" cy="${i.py}" r="5" fill="#fff" stroke="${bad?"#C62828":col}" stroke-width="2"/><circle cx="${i.x}" cy="${i.py}" r="11" fill="transparent"/><text x="${i.x+(right?10:-10)}" y="${i.ly-9}" text-anchor="${right?"start":"end"}" class="pt-l${bad?" vbadl":""}" fill="${bad?"#C62828":col}" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${esc(fmtFt(i.h)+" - "+(i.r.c||"(unlabeled)"))}</text></g>`;
+    const mv=Math.abs(i.ly-i.py)>3,lx=i.x+(right?(mv?30:10):(mv?-30:-10)),ty=(mv?i.ly:i.py)-7;
+    g+=`${mv?`<polyline points="${i.x+(right?5:-5)},${i.py} ${lx+(right?-3:3)},${i.ly-11}" fill="none" stroke="${bad?"#C62828":col}" stroke-width="1" stroke-opacity=".8"/>`:""}<g class="sg" data-si="${i.si}" data-j="${i.j}" data-f="${f}"><circle class="hd" cx="${i.x}" cy="${i.py}" r="5" fill="#fff" stroke="${bad?"#C62828":col}" stroke-width="2"/><circle cx="${i.x}" cy="${i.py}" r="11" fill="transparent"/><text x="${lx}" y="${ty}" text-anchor="${right?"start":"end"}" class="pt-l${bad?" vbadl":""}" fill="${bad?"#C62828":col}" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${esc(fmtFt(i.h)+" - "+(i.r.c||"(unlabeled)"))}</text></g>`;
    });
   });
   return`<svg class="pvs svs" viewBox="0 0 ${W} ${H}" data-sid="${esc(sp.id)}" data-pid="${esc(p.id)}" data-f="${f}" data-ppf="${ppf}" role="img" aria-label="${edit?"Proposed":"Existing"} heights along the ${esc(spLabel(p,sp))}">${g}</svg>`;
@@ -1750,6 +1752,31 @@ document.addEventListener("click",e=>{
   else if(e.type==="pointerup")openEd(s);else s.g.removeAttribute("transform");
  };
  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
+})();
+
+/* ---- midspan list scroll moves the side diagram ---- */
+(function(){
+ let last=null,tk=false;
+ const go=cid=>{
+  const side=document.querySelector(".pside"),v=document.getElementById("pview");if(!side||!v)return;
+  const el=cid?v.querySelector('.spw[data-sid="'+cid+'"]'):v.querySelector(".pvs");if(!el&&cid)return;
+  const target=cid?el:v;
+  const top=side.scrollTop+target.getBoundingClientRect().top-side.getBoundingClientRect().top-(cid?8:0);
+  side.scrollTo({top:cid?top:0,behavior:"smooth"});
+ };
+ const check=()=>{
+  tk=false;
+  const blocks=[...document.querySelectorAll(".sbk .spn[data-sid]")];
+  if(!blocks.length){last=null;return}
+  const y=innerHeight*0.4;let hit=null;
+  blocks.forEach(b=>{const r=b.getBoundingClientRect();if(r.top<=y&&r.bottom>=y)hit=b});
+  const first=blocks[0].getBoundingClientRect();
+  const id=hit?hit.dataset.sid:(first.top>y?"":last);
+  if(id===last)return;
+  last=id;go(id||null);
+ };
+ addEventListener("scroll",()=>{if(!tk){tk=true;requestAnimationFrame(check)}},{passive:true});
+ document.addEventListener("toggle",e=>{if(e.target.matches&&e.target.matches("details[name=pole]"))last=null},true);
 })();
 /* ---- suggest Proposed ---- */
 const MOVABLE=new Set(["comm","commarm","sdrip","rdrip","xdrip","sldrip"]);
@@ -2189,7 +2216,7 @@ s1:`<h3>Step 1. Configuration (choose a standard)</h3>
 <ul><li><b>Overwrite:</b> updates that standard in Settings.</li><li><b>Add as new standard:</b> asks for a new, unique name, saves it in Settings and selects it.</li><li><b>Cancel:</b> goes to the next step using your changes, but saves nothing in Settings.</li></ul>
 <div class="co"><p><b>Tip:</b> a length must be a real length like <code>40"</code>, and any <b>Other rules (JSON)</b> must be valid JSON, before you can continue.</p></div>`,
 s2:`<h3>Step 2. Input Pole Data</h3>
-<p>Use the file button to select the file. Accepted types: <code>.xlsx</code>, <code>.xlsm</code>, <code>.xls</code>. The file stays in your browser and is not sent anywhere. The file must be the Katapult export with three sheets: <b>nodes</b>, <b>connections</b> and <b>sections</b>. Each pole with a SCID becomes one pole. Poles without a SCID are skipped and listed in the load log, which is exported as <code>koe-load-log.csv</code> with the row, node ID and latitude/longitude. Attachments with an empty height are ignored.</p><ul><li><b>Midspan:</b> each pole has a Midspan area under its table, with one block per span (for example “Span to 1-4 · 156.2 ft”) and one row per cable in each midspan reading. A span belongs to both poles it connects, so it shows on both. Below the pole diagram there is a midspan diagram for each span, with Existing on top and Proposed below. It works like the pole diagram: click or drag a Proposed height, enlarge, calculator and reset.</li><li><b>Ground minimum:</b> each span uses a ground minimum from the Standard (default “NWE to NWE”). Change it per span with the Ground minimum list. It is also the lowest height a communication cable may be lowered to.</li><li><b>Review:</b> a pole whose only failures are midspan or anchor failures gets the outcome Review. Moving cables on the pole cannot fix them, so there is no Suggest Proposed for them.</li><li><b>Plain drip loops</b> are connected to the nearest attachment above them. <b>Names</b> ignore spaces and capital letters.</li><li><b>Pending points:</b> the Activity panel has a temporary section listing points still to be confirmed. Step 3 stays locked until each is ticked. This section will be removed when development is complete.</li></ul>
+<p>Use the file button to select the file. Accepted types: <code>.xlsx</code>, <code>.xlsm</code>, <code>.xls</code>. The file stays in your browser and is not sent anywhere. The file must be the Katapult export with three sheets: <b>nodes</b>, <b>connections</b> and <b>sections</b>. Each pole with a SCID becomes one pole. Poles without a SCID are skipped and listed in the load log, which is exported as <code>koe-load-log.csv</code> with the row, node ID and latitude/longitude. Attachments with an empty height are ignored.</p><ul><li><b>Midspan:</b> each pole has a Midspan area under its table, with one block per span (for example “Span to 1-4 · 156.2 ft”) and one row per cable in each midspan reading (Existing Height only; Proposed midspan heights are edited in the diagram). When you scroll to a span in the list, the side panel scrolls to that span’s diagram. A span belongs to both poles it connects, so it shows on both. Below the pole diagram there is a midspan diagram for each span, with Existing on top and Proposed below. It works like the pole diagram: click or drag a Proposed height, enlarge, calculator and reset.</li><li><b>Ground minimum:</b> each span uses a ground minimum from the Standard (default “NWE to NWE”). Change it per span with the Ground minimum list. It is also the lowest height a communication cable may be lowered to.</li><li><b>Review:</b> a pole whose only failures are midspan or anchor failures gets the outcome Review. Moving cables on the pole cannot fix them, so there is no Suggest Proposed for them.</li><li><b>Plain drip loops</b> are connected to the nearest attachment above them. <b>Names</b> ignore spaces and capital letters.</li><li><b>Pending points:</b> the Activity panel has a temporary section listing points still to be confirmed. Step 3 stays locked until each is ticked. This section will be removed when development is complete.</li></ul>
 <h4>After loading</h4>
 <ul><li>The file name, size, last modified time and load time are shown. The browser does not share the folder path, so only the name is available.</li><li><b>Load another file:</b> choose it with the file button. You can <b>Append</b> (add the new poles, renaming a duplicate like “SCID 1-2 (2)”) or <b>Overwrite</b> (replace everything).</li><li><b>Export load log</b> (under the file name) saves a .txt file listing each sheet: loaded with its cable count, skipped, or rows ignored with their Excel row numbers.</li></ul>
 <p class="ex"><b>Example:</b> <code>Route12_Katapult.xlsx</code></p>
