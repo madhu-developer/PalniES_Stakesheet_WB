@@ -441,6 +441,7 @@ body:has(.polewrap) header{padding-left:16px;padding-right:16px}
 .sbk table.pt td:first-child{padding-left:10px}
 .sbk .nrd{font-size:12.5px;color:var(--mute)}
 .tw table.pt{table-layout:fixed;width:100%}.tw table.pt th:nth-child(2),.tw table.pt th:nth-child(3){width:98px}.tw table.pt th:nth-child(4){width:44px}.tw table.pt input.pv{min-width:0}.tw table.pt td,.tw table.pt th{padding-left:6px;padding-right:6px}.tw table.pt td:first-child,.tw table.pt th:first-child{padding-left:34px;overflow-wrap:anywhere}.sbk table.pt td:first-child,.sbk table.pt th:first-child{padding-left:10px}.frow #fadd{margin-left:4px}
+.zmain .svs{max-height:calc(50vh - 90px);margin:0 auto}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 </head>
@@ -1630,6 +1631,13 @@ function spanBlocks(p){
  return`<div class="sbk"><h4>Midspan (${L.length} span${L.length===1?"":"s"} with readings)</h4>${L.map(blk).join("")}${none?`<p class="nrd">${none} more span${none===1?" has":"s have"} no midspan readings in this file.</p>`:""}</div>`;
 }
 const cabH=(pl,name,f)=>{if(!pl)return null;const r=pl.rows.find(x=>cleanTx(x.c).toLowerCase()===name.toLowerCase());if(!r)return null;const c=parseFtIn(r.cur),pr=r.prop?parseFtIn(r.prop):null;return f==="cur"?c:(pr!=null?pr:c)};
+function curveD(P){
+ if(P.length<2)return"";
+ const m=P.map((q,i)=>{const a=P[i-1]||q,c=P[i+1]||q,dx=c[0]-a[0];return dx>0.01?(c[1]-a[1])/dx:0});
+ let d="M"+P[0][0]+","+P[0][1];
+ for(let i=0;i<P.length-1;i++){const b=P[i],c=P[i+1],dx=(c[0]-b[0])/3;d+=" C"+(b[0]+dx)+","+(b[1]+m[i]*dx)+" "+(c[0]-dx)+","+(c[1]-m[i+1]*dx)+" "+c[0]+","+c[1]}
+ return d;
+}
 function spanView(p,sp,big){
  const flip=sp.a.id!==p.nid,other=S.poles.find(q=>q.nid===spEnd(p,sp).id)||null,ctx=vctx(),gm=spanGmin(sp,ctx);
  const rd=f=>{const o=[];sp.secs.forEach((sec,si)=>sec.rows.forEach((r,j)=>{const c=parseFtIn(r.cur),pr=r.prop?parseFtIn(r.prop):null,h=f==="cur"?c:(pr!=null?pr:c);if(h==null)return;o.push({si,j,r,h,t:flip?1-sec.t:sec.t,chg:f==="prop"&&pr!=null&&pr!==c,sug:!!r.sug,cat:poleCat(r.c)})}));return o};
@@ -1653,9 +1661,9 @@ function spanView(p,sp,big){
   by.forEach((arr,k)=>{
    arr.sort((a,b)=>a.t-b.t);
    const col=PCOL[arr[0].cat],pts=[];const hl=cabH(p,k,f),hr=cabH(other,k,f);
-   if(hl!=null)pts.push([X0,y(hl)]);arr.forEach(i=>pts.push([X0+i.t*(X1-X0),y(i.h)]));if(hr!=null)pts.push([X1,y(hr)]);
+   arr.forEach(i=>pts.push([X0+i.t*(X1-X0),y(i.h)]));if(hl!=null&&pts[0][0]-X0>10)pts.unshift([X0,y(hl)]);if(hr!=null&&X1-pts[pts.length-1][0]>10)pts.push([X1,y(hr)]);
    const chg=arr.some(i=>i.chg);
-   g+=`<polyline points="${pts.map(q=>q.join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="2.2" stroke-opacity=".75" ${chg?'stroke-dasharray="5 3"':""}/>`;
+   g+=`<path d="${curveD(pts)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-opacity=".75" ${chg?'stroke-dasharray="5 3"':""}/>`;
   });
   const cols=new Map();items.forEach(i=>{if(!cols.has(i.si))cols.set(i.si,[]);cols.get(i.si).push(i)});
   cols.forEach(arr=>{
@@ -1664,7 +1672,7 @@ function spanView(p,sp,big){
    let lim=H-G-2;for(let k=arr.length-1;k>=0;k--){if(arr[k].ly>lim)arr[k].ly=lim;lim=arr[k].ly-13}
    arr.forEach(i=>{
     const bad=isBad(i.si,i.j),col=i.sug&&i.chg?SUGC:PCOL[i.cat],right=i.x<X1-150;
-    g+=`<g class="sg" data-si="${i.si}" data-j="${i.j}" data-f="${f}"><circle class="hd" cx="${i.x}" cy="${i.py}" r="5" fill="#fff" stroke="${bad?"#C62828":col}" stroke-width="2"/><circle cx="${i.x}" cy="${i.py}" r="11" fill="transparent"/><text x="${i.x+(right?10:-10)}" y="${i.ly+3.5}" text-anchor="${right?"start":"end"}" class="pt-l${bad?" vbadl":""}" fill="${bad?"#C62828":col}">${esc(fmtFt(i.h)+" - "+(i.r.c||"(unlabeled)"))}</text></g>`;
+    g+=`<g class="sg" data-si="${i.si}" data-j="${i.j}" data-f="${f}"><circle class="hd" cx="${i.x}" cy="${i.py}" r="5" fill="#fff" stroke="${bad?"#C62828":col}" stroke-width="2"/><circle cx="${i.x}" cy="${i.py}" r="11" fill="transparent"/><text x="${i.x+(right?10:-10)}" y="${i.ly-9}" text-anchor="${right?"start":"end"}" class="pt-l${bad?" vbadl":""}" fill="${bad?"#C62828":col}" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${esc(fmtFt(i.h)+" - "+(i.r.c||"(unlabeled)"))}</text></g>`;
    });
   });
   return`<svg class="pvs svs" viewBox="0 0 ${W} ${H}" data-sid="${esc(sp.id)}" data-pid="${esc(p.id)}" data-f="${f}" data-ppf="${ppf}" role="img" aria-label="${edit?"Proposed":"Existing"} heights along the ${esc(spLabel(p,sp))}">${g}</svg>`;
